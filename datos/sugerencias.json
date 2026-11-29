@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar la revisión y corregir el arranque",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El código termina en una cadena incompleta dentro de la configuración de Helmet, por lo que, tal como está mostrado, no puede analizarse ni arrancar. Además, no se incluye el resto de las rutas y middlewares, así que no es posible validar su orden ni su comportamiento.",
+        "como": "Completa el archivo y verifica que la configuración de Helmet tenga sintaxis válida. Añade una prueba de arranque que importe el servidor y compruebe que escucha en el puerto esperado."
+      },
+      {
+        "titulo": "Eliminar secretos de respaldo y validar la configuración",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET no está definido, el cifrado usa una clave predecible derivada de \"fallback\"; si ANIA_TOKEN_SECRET falta, los tokens se firman con la clave fija \"x\". Esto permite que datos cifrados o sesiones sean vulnerables en configuraciones incompletas, especialmente en modo local.",
+        "como": "Falla el arranque si faltan los secretos necesarios en cualquier modo y genera claves aleatorias fuera del código. Valida también que los secretos tengan una longitud suficiente y documenta cómo rotarlos."
+      },
+      {
+        "titulo": "Fortalecer la validación de tokens y contraseñas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken compara buffers con timingSafeEqual sin comprobar que tengan la misma longitud, lo que puede lanzar una excepción ante firmas malformadas. El hash de contraseña usa scryptSync, que bloquea el event loop durante el cálculo y puede degradar el servicio bajo carga.",
+        "como": "Valida el formato y la longitud de la firma antes de compararla, y rechaza tokens con campos o fechas inválidos. Sustituye scryptSync por la API asíncrona de scrypt y establece parámetros explícitos de coste, con pruebas para entradas malformadas."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA en una petición y actualiza el archivo en otra; dos escrituras simultáneas pueden usar el mismo SHA y una fallará, o producir actualizaciones inconsistentes. Los errores de lectura y escritura solo exponen el estado HTTP, lo que dificulta distinguir conflictos, límites de API y fallos temporales.",
+        "como": "Serializa las escrituras por ruta y maneja explícitamente los conflictos 409/422 con una lectura y reintento controlados. Añade tiempos de espera, reintentos con espera exponencial para errores transitorios y registro de la respuesta de GitHub sin revelar secretos."
+      },
+      {
+        "titulo": "Usar persistencia apropiada y limitar el caché",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "Guardar usuarios, memorias y registros en archivos del repositorio convierte cada cambio en una llamada a GitHub y un commit, lo que puede alcanzar límites de API y causar latencia. GHCache tampoco tiene un límite de tamaño, y el valor null usado para representar un 404 se confunde con una entrada ausente, por lo que esos resultados no quedan realmente cacheados.",
+        "como": "Migra los datos mutables a una base de datos o almacenamiento diseñado para escrituras frecuentes, dejando GitHub para configuración o copias de respaldo. Implementa un caché con límite de entradas, expiración y una comprobación explícita de existencia que permita cachear también los 404."
+      }
+    ],
+    "fecha": "2026-11-29T11:33:00.175Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 9338,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar la revisión del servidor y del frontend",
         "categoria": "bug",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 8826,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Centralizar la validación de variables de entorno",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Mover la lógica de chequeo de env. a un módulo dedicado y lanzar error de forma explícita.",
-        "como": "Crear un archivo config.js que exporte los valores y lance excepciones si faltan, y usarlo en todos los módulos."
-      },
-      {
-        "titulo": "Implementar un esquema de logs estructurados",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Reemplazar console.log con un logger que permita niveles y salida a archivos o servicios externos.",
-        "como": "Usar pino o winston, configurar rotación y exportar métricas de error y rendimiento."
-      },
-      {
-        "titulo": "Optimizar la caché de GitHub con TTL configurable",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Permitir que el TTL se ajuste por entorno y que se invalide automáticamente al escribir.",
-        "como": "Añadir un parámetro de configuración y usar eventos de escritura para limpiar la cache."
-      },
-      {
-        "titulo": "Refactorizar la generación y verificación de tokens JWT",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Usar la librería jsonwebtoken para manejar exp, aud, sub y firma de forma estándar.",
-        "como": "Reemplazar las funciones makeToken/verifyToken con jwt.sign/jwt.verify y usar un algoritmo RS256."
-      },
-      {
-        "titulo": "Agregar pruebas unitarias para la capa de persistencia",
-        "categoria": "bug",
-        "prioridad": "media",
-        "descripcion": "Evitar regresiones en la lectura/escritura cifrada y en modo nube.",
-        "como": "Utilizar jest o mocha, mockear fetch y el módulo persistencia-local, y cubrir los casos de error y éxito."
-      }
-    ],
-    "fecha": "2026-11-24T13:18:28.098Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 6331,
     "fuente": "ia"
   }
 ]
