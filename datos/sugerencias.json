@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar el análisis del código y validar el frontend",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El fragmento de servidor está truncado en la configuración de Helmet, así que no se pueden evaluar el resto del middleware ni las rutas. La descripción del frontend también es sospechosa: 29 etiquetas <script> pero ningún fetch, listener o función puede indicar scripts vacíos o código no funcional.",
+        "como": "Comparte el resto de servidor.js y revisa que cada script del HTML tenga una responsabilidad concreta. Añade pruebas de integración para rutas, autenticación y flujos principales del frontend."
+      },
+      {
+        "titulo": "Eliminar claves criptográficas de respaldo",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "La clave de cifrado deriva de la cadena literal «fallback» cuando ANIA_SECRET falta, lo que permite descifrar los datos cifrados con esa configuración conocida. TOKEN_SECRET también usa «x» como respaldo, haciendo predecibles las firmas de sesión si la variable no está configurada.",
+        "como": "Falla el arranque en cualquier modo si faltan o no tienen suficiente entropía ANIA_SECRET y ANIA_TOKEN_SECRET. Gestiona la rotación de claves con una estrategia explícita para volver a cifrar los datos existentes."
+      },
+      {
+        "titulo": "Endurecer validación y expiración de tokens",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken compara buffers con timingSafeEqual sin comprobar que tengan la misma longitud, lo que puede lanzar una excepción ante firmas malformadas. Los tokens duran 30 días y no incluyen revocación, por lo que una sesión robada puede seguir siendo válida durante mucho tiempo.",
+        "como": "Valida el formato y la longitud de la firma antes de compararla, y verifica explícitamente la estructura y los tipos de los campos del payload. Reduce la duración de las sesiones y añade revocación o rotación de tokens tras cambios de contraseña y eventos de seguridad."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA en una petición y actualiza el archivo en otra, pero operaciones simultáneas pueden usar el mismo SHA y fallar por conflicto o sobrescribirse según el flujo de reintento. Además, los datos operativos y los logs se guardan mediante commits a GitHub, lo que puede generar latencia y límites de API bajo carga.",
+        "como": "Serializa las escrituras por archivo y maneja explícitamente los conflictos 409/422 volviendo a leer el SHA y reintentando con un límite. Para datos de usuarios y sesiones, considera una base de datos transaccional en vez de commits al repositorio."
+      },
+      {
+        "titulo": "Asegurar la configuración de proxy y los límites de solicitudes",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "trust proxy está fijado en 1, una suposición que puede ser incorrecta si la aplicación queda accesible sin el proxy esperado o cambia la topología, afectando la IP usada por los rate limiters. Los limitadores predeterminados suelen guardar el estado en memoria, así que no coordinan límites entre varias instancias y se reinician al reiniciar el proceso.",
+        "como": "Configura trust proxy según los proxies realmente controlados y restringe el acceso directo al servidor cuando corresponda. Usa un almacén compartido para rate limiting en despliegues con varias instancias y verifica límites específicos para login, registro y operaciones costosas."
+      }
+    ],
+    "fecha": "2026-11-30T12:58:15.493Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 12931,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar la revisión y corregir el arranque",
         "categoria": "bug",
         "prioridad": "alta",
@@ -186,52 +233,5 @@
     ],
     "duracionMs": 7005,
     "fuente": "fallback"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Centralizar la configuración de variables de entorno",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Mover todas las variables de entorno a un archivo .env y usar dotenv para cargarlas, evitando exposición accidental en el código.",
-        "como": "Reemplazar los accesos directos a process.env por const vars = require('dotenv').config().parsed y usar vars.VAR_NAME; limpiar código de comentarios redundantes."
-      },
-      {
-        "titulo": "Implementar validación de entrada con Joi",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "Añadir esquema de validación para los cuerpos de solicitud (registro, login, actualización) para evitar inyecciones y datos corruptos.",
-        "como": "Crear un middleware que valide req.body contra un esquema Joi y responda con 400 si falla, antes de llegar a los handlers."
-      },
-      {
-        "titulo": "Optimizar la caché de GitHub con ETags",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Usar la cabecera ETag de GitHub para validar cache local, reduciendo llamadas innecesarias y mejorando latencia.",
-        "como": "Al leer un archivo, incluir If-None-Match con el último ETag; si 304, usar caché; si 200, actualizar caché y ETag."
-      },
-      {
-        "titulo": "Añadir middleware de CORS con políticas estrictas",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Reemplazar la configuración genérica de cors() por una lista blanca de dominios y métodos permitidos.",
-        "como": "Definir corsOptions = { origin: ['https://miapp.com'], methods: ['GET','POST','PUT','DELETE'], credentials: true } y usar app.use(cors(corsOptions))."
-      },
-      {
-        "titulo": "Separar lógica de negocio en módulos independientes",
-        "categoria": "ux",
-        "prioridad": "baja",
-        "descripcion": "Mover funciones de manejo de usuarios, memorias y logs a archivos separados para mejorar mantenibilidad y testabilidad.",
-        "como": "Crear carpetas /services y /controllers, exportar funciones, y en servidor.js importar y usar esas funciones en los routes."
-      }
-    ],
-    "fecha": "2026-11-25T12:09:46.538Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 8826,
-    "fuente": "ia"
   }
 ]
