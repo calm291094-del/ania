@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validar secretos y claves también en modo local",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET no está configurado, el cifrado usa la clave predecible \"fallback\", por lo que los datos cifrados pueden quedar expuestos. En modo local también se permite generar tokens con una clave fija cuando falta ANIA_TOKEN_SECRET.",
+        "como": "Valida al iniciar que ambos secretos existan en todos los entornos y termina el proceso si faltan. Genera secretos aleatorios y distintos para cifrado y firma, y rota los existentes mediante un procedimiento que vuelva a cifrar los datos."
+      },
+      {
+        "titulo": "Revisar el manejo de excepciones globales",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El manejador de uncaughtException solo registra el error y deja que el proceso siga ejecutándose en un estado potencialmente inconsistente. Los rechazos de promesas también se registran sin asociarlos a una petición ni devolver un error controlado al cliente.",
+        "como": "Usa middleware de errores de Express para capturar y responder a fallos de las rutas, y registra contexto sin filtrar secretos. Ante una excepción no controlada, cierra el servidor de forma ordenada y deja que el gestor de procesos lo reinicie."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes y actualizaciones perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite consulta el SHA y luego actualiza el archivo en dos operaciones separadas; escrituras simultáneas pueden usar el mismo SHA y fallar o sobrescribirse. Además, los 404 se cachean como null, pero GHCache.get también devuelve null cuando no hay entrada, así que los archivos inexistentes se vuelven a consultar siempre.",
+        "como": "Serializa o coordina las escrituras por ruta y reintenta los conflictos 409/422 leyendo el SHA más reciente antes de actualizar. Cambia la caché para distinguir una ausencia cacheada de una clave inexistente y añade límites de tamaño o expiración para evitar crecimiento indefinido."
+      },
+      {
+        "titulo": "Endurecer la validación de tokens y contraseñas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken no valida que el payload tenga la estructura esperada ni que exp sea un número, y compara firmas con timingSafeEqual sin comprobar antes que tengan la misma longitud. scryptSync bloquea el event loop durante el registro y el inicio de sesión, lo que permite degradar la disponibilidad con muchas solicitudes.",
+        "como": "Valida formato, algoritmo, expiración y campos obligatorios del token, comprobando longitudes antes de comparar firmas; considera una biblioteca JWT mantenida con expiración explícita. Sustituye scryptSync por la API asíncrona de scrypt y limita también la longitud de las contraseñas recibidas."
+      },
+      {
+        "titulo": "Completar la configuración de middleware, CORS y frontend",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "El fragmento de servidor está truncado en la configuración de Helmet, por lo que no se puede comprobar el orden de los middlewares, el parseo de JSON ni la aplicación de los limitadores. El frontend reporta 29 etiquetas script y ninguna función, escucha de eventos o solicitud fetch, lo que sugiere código muerto o una interfaz que no puede comunicarse con la API.",
+        "como": "Revisa el archivo completo y configura CORS con una lista explícita de orígenes permitidos, límites de tamaño para el body y limitadores en las rutas sensibles. Audita los scripts del HTML, elimina los que no se usan o conecta la interfaz con la API mediante handlers verificables y mensajes de error visibles."
+      }
+    ],
+    "fecha": "2026-12-01T20:28:47.536Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 13241,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar el análisis del código y validar el frontend",
         "categoria": "bug",
         "prioridad": "alta",
@@ -186,52 +233,5 @@
     ],
     "duracionMs": 16644,
     "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Rate limiting en login",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
-        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
-      },
-      {
-        "titulo": "Validación de email",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
-        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
-      },
-      {
-        "titulo": "HTTPS forzado en cookies",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
-        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
-      },
-      {
-        "titulo": "Compresión gzip",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
-        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
-      },
-      {
-        "titulo": "Exportar memoria del usuario",
-        "categoria": "feature",
-        "prioridad": "baja",
-        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
-        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
-      }
-    ],
-    "fecha": "2026-11-26T11:55:34.413Z",
-    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 7005,
-    "fuente": "fallback"
   }
 ]
