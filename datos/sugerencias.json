@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar el análisis del servidor",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El fragmento termina dentro de la configuración de Helmet, por lo que no permite verificar el montaje de rutas, CORS, validaciones ni el orden de middlewares. El HTML resumido tampoco permite evaluar accesibilidad, interacción o integración con la API.",
+        "como": "Comparte el resto de servidor.js y el contenido relevante de public/index.html para revisar esos puntos. Mientras tanto, valida que las rutas estén protegidas y que Express gestione errores de forma centralizada."
+      },
+      {
+        "titulo": "Eliminar secretos y valores de respaldo inseguros",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET falta, el cifrado usa una clave predecible derivada de \"fallback\"; si ANIA_TOKEN_SECRET falta, los tokens se firman con la clave fija \"x\". Esto puede permitir descifrar datos o falsificar sesiones cuando la configuración está incompleta.",
+        "como": "Rechaza el arranque si faltan secretos en cualquier entorno y no uses valores predeterminados para claves criptográficas. Rota las claves expuestas y planifica la migración de los datos cifrados con la clave anterior."
+      },
+      {
+        "titulo": "Corregir el manejo de errores fatales y las promesas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El listener de uncaughtException solo registra el error y deja el proceso activo, aunque su estado podría ser inconsistente. Además, en Express 4 los errores de handlers asíncronos no se propagan automáticamente al middleware de errores sin captura o un wrapper.",
+        "como": "Ante uncaughtException, registra el error y termina el proceso para que el gestor de despliegue lo reinicie; conserva un manejador de salida ordenada. Envuelve las rutas async con captura de errores y añade un middleware final que responda sin filtrar detalles internos."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA en una petición separada y luego actualiza el archivo, por lo que dos escrituras simultáneas pueden usar el mismo SHA y provocar conflictos o sobrescrituras. Las escrituras consecutivas de usuarios o memorias también serializan todo el estado y pueden perder cambios de una de ellas.",
+        "como": "Usa almacenamiento diseñado para escrituras transaccionales o serializa las actualizaciones por archivo con lectura-modificación-escritura y reintentos ante conflictos 409. Evita usar commits a GitHub como base de datos para datos mutables y de alta frecuencia."
+      },
+      {
+        "titulo": "Validar tokens, contraseñas y configuración del proxy",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "verifyToken compara firmas con timingSafeEqual sin comprobar que tengan la misma longitud, y no valida la forma ni el tipo de los campos del token. trust proxy está fijado en 1 y solo es correcto si la topología real tiene exactamente un proxy confiable; una configuración distinta puede falsear IPs y afectar los límites de solicitudes.",
+        "como": "Comprueba longitud y formato de la firma antes de compararla, valida explícitamente exp y los campos requeridos, y usa una biblioteca JWT mantenida o conserva una implementación con pruebas. Configura trust proxy según la infraestructura real y usa hashing de contraseñas asíncrono para no bloquear el event loop."
+      }
+    ],
+    "fecha": "2026-12-03T01:39:15.720Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 8751,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validar secretos y claves también en modo local",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 9037,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Eliminar claves criptográficas de reserva",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET no está definido, los datos locales se cifran con una clave conocida y predecible, lo que permite descifrarlos. En modo local también se permite firmar sesiones con una clave fija si ANIA_TOKEN_SECRET falta.",
-        "como": "Exige ambas variables secretas en todos los modos y detén el arranque si faltan. Rota las claves expuestas y define un procedimiento para migrar los datos cifrados existentes."
-      },
-      {
-        "titulo": "Evitar operaciones scrypt síncronas",
-        "categoria": "rendimiento",
-        "prioridad": "alta",
-        "descripcion": "scryptSync bloquea el event loop durante el registro y la verificación de contraseñas. Bajo carga, esto puede ralentizar o dejar sin respuesta al resto de solicitudes.",
-        "como": "Usa la versión asíncrona crypto.scrypt y adapta las funciones de registro y autenticación para esperarla. Añade límites de concurrencia y calibra el costo con mediciones en el entorno de producción."
-      },
-      {
-        "titulo": "Serializar las escrituras a GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "Dos escrituras concurrentes al mismo archivo pueden leer el mismo SHA y competir al actualizarlo. Una puede fallar o sobrescribir cambios recientes, especialmente en usuarios y memorias.",
-        "como": "Implementa bloqueo por archivo o una cola de escrituras para que cada actualización use el SHA más reciente. Gestiona los conflictos de GitHub releyendo el archivo y aplicando una política explícita de reintento o combinación."
-      },
-      {
-        "titulo": "Corregir la caché de respuestas 404",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "GHCache.get devuelve null tanto cuando no existe una entrada como cuando se ha almacenado un 404. Por eso ghRead no reconoce el 404 en caché y vuelve a consultar GitHub cada vez.",
-        "como": "Devuelve un indicador de acierto separado del valor, o usa una comprobación explícita de existencia con Map.has. Añade pruebas para distinguir una entrada ausente de una respuesta negativa almacenada."
-      },
-      {
-        "titulo": "Añadir interacción real al frontend",
-        "categoria": "ux",
-        "prioridad": "alta",
-        "descripcion": "El frontend indicado no contiene funciones, solicitudes fetch ni listeners de eventos. Si esas métricas representan el contenido completo, la página no puede comunicarse con el backend ni responder a las acciones del usuario.",
-        "como": "Implementa las interacciones necesarias con addEventListener y conecta los flujos de la interfaz a las rutas de la API. Muestra estados de carga, errores y confirmaciones para que cada acción tenga respuesta visible."
-      }
-    ],
-    "fecha": "2026-11-27T11:47:53.591Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 16644,
     "fuente": "ia"
   }
 ]
