@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar la revisión del middleware y las rutas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El código termina en mitad de una cadena (`crossOriginResourcePolicy`), así que el fragmento no permite verificar que el servidor compile ni revisar rutas, validación de entradas y controles de acceso. Además, el frontend declara no tener `fetch()` ni listeners, lo que sugiere que la interfaz no está conectada a la API o que su funcionalidad depende de mecanismos no mostrados.",
+        "como": "Completa el fragmento y valida el arranque con una prueba de integración que recorra las rutas principales. Comprueba que cada ruta aplique autenticación y autorización adecuadas y que el frontend invoque la API mediante interacciones reales."
+      },
+      {
+        "titulo": "Fail closed ante secretos ausentes y errores fatales",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "En modo local, la clave de cifrado se deriva de la cadena pública `fallback`, y los tokens pueden firmarse con `x` si falta `ANIA_TOKEN_SECRET`. El manejador de `uncaughtException` solo registra el error y deja el proceso activo, aunque su estado podría ser inconsistente.",
+        "como": "Rechaza el arranque si faltan secretos en cualquier modo y elimina los valores de reserva inseguros. Ante una excepción no capturada, registra el fallo y termina el proceso para que el supervisor lo reinicie."
+      },
+      {
+        "titulo": "Endurecer validación y verificación de tokens",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "`verifyToken` no valida el formato ni los tipos de los campos del payload y usa `timingSafeEqual` sin comprobar antes que ambas firmas tengan la misma longitud. Los tokens duran 30 días y no hay un mecanismo visible para revocarlos tras cerrar sesión o cambiar una contraseña.",
+        "como": "Valida estrictamente el esquema del payload, el algoritmo y la longitud de la firma antes de compararla, y rechaza tokens malformados. Reduce la vigencia y añade revocación mediante versiones de sesión o una lista de tokens invalidados."
+      },
+      {
+        "titulo": "Evitar pérdida de escrituras concurrentes en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "`ghWrite` obtiene el SHA y luego actualiza el archivo en dos pasos, de modo que escrituras simultáneas pueden sobrescribirse o fallar por conflictos. GitHub se usa como almacén de datos por petición, lo que también añade latencia y límites de API, mientras que la caché de 30 segundos puede servir lecturas obsoletas.",
+        "como": "Serializa las escrituras por archivo y trata los conflictos de SHA con una lectura y reintento controlados, o migra los datos transaccionales a una base de datos. Añade expiración y límites de tamaño a la caché, además de manejo explícito de cuotas, reintentos y tiempos de espera."
+      },
+      {
+        "titulo": "Usar hashing de contraseñas asíncrono y validar credenciales",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "`scryptSync` bloquea el event loop durante el registro y cada intento de inicio de sesión, lo que puede degradar el servicio bajo carga. `checkPass` tampoco comprueba explícitamente el prefijo `scrypt` ni la estructura del hash almacenado antes de procesarlo.",
+        "como": "Usa `crypto.scrypt` asíncrono con parámetros de coste configurables y un formato versionado para permitir actualizaciones futuras. Valida el formato y las longitudes del salt y del hash, y añade pruebas para hashes inválidos y contraseñas límite."
+      }
+    ],
+    "fecha": "2026-12-04T03:55:39.548Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 9164,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar el análisis del servidor",
         "categoria": "bug",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 9338,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar la revisión del servidor y del frontend",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El código proporcionado termina a mitad de una cadena dentro del middleware Helmet, así que no permite verificar si el servidor puede arrancar ni analizar rutas, CORS y autorización. La descripción del frontend también contradice un frontend funcional: informa 0 funciones, solicitudes y listeners.",
-        "como": "Comparte el resto de servidor.js y revisa que el archivo compile y que cada ruta aplique autenticación y validación adecuadas. Añade pruebas de arranque y de las rutas principales, y confirma cómo se generan las interacciones del frontend."
-      },
-      {
-        "titulo": "Fallar al arrancar si faltan secretos o son inseguros",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "En modo local, ANIA_SECRET ausente deriva la clave de cifrado de la cadena pública fallback, por lo que los datos cifrados no quedan protegidos. TOKEN_SECRET también puede sustituirse por el valor fijo x, haciendo predecibles las firmas de sesión si el servidor se ejecuta sin esa variable.",
-        "como": "Valida al inicio que ANIA_SECRET y TOKEN_SECRET existan y tengan suficiente entropía en todos los modos, y elimina los valores de respaldo. Rota los secretos expuestos o débiles y define un procedimiento para migrar los datos cifrados."
-      },
-      {
-        "titulo": "Verificar tokens con comparación segura y validación estricta",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken llama a timingSafeEqual con buffers de longitud potencialmente distinta, lo que puede lanzar una excepción; además, no valida el formato, el tipo ni los campos del payload. El token tampoco incluye revocación, así que una sesión robada permanece válida hasta 30 días.",
-        "como": "Comprueba que la firma recibida tenga formato y longitud esperados antes de comparar, y valida explícitamente identidad, rol y expiración del payload. Considera sesiones de menor duración con rotación y revocación, por ejemplo mediante una versión de sesión almacenada por usuario."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes y conflictos en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA por separado de la escritura y no serializa las operaciones, por lo que dos actualizaciones simultáneas pueden sobrescribirse o fallar con un conflicto. El manejo de errores también descarta el motivo del fallo al devolver solo el código HTTP, lo que dificulta diagnosticar límites de API o problemas de permisos.",
-        "como": "Serializa las escrituras por archivo y reintenta los conflictos HTTP 409/422 leyendo el SHA actualizado antes de volver a guardar. Añade timeout, tratamiento explícito de límites de GitHub y mensajes de error con contexto sin incluir secretos."
-      },
-      {
-        "titulo": "Usar un algoritmo de hash de contraseñas asíncrono y endurecer su validación",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "scryptSync bloquea el event loop durante el registro y cada intento de inicio de sesión, lo que puede degradar o paralizar el servicio bajo carga. checkPass tampoco verifica de forma explícita el prefijo del formato ni que el hash almacenado tenga la longitud esperada antes de compararlo.",
-        "como": "Cambia a crypto.scrypt asíncrono con parámetros y límites de memoria adecuados, o utiliza Argon2id mediante una biblioteca mantenida. Valida el formato almacenado y añade pruebas de concurrencia y de hashes malformados."
-      }
-    ],
-    "fecha": "2026-11-28T11:23:33.253Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 9037,
     "fuente": "ia"
   }
 ]
