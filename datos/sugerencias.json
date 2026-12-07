@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validar la configuración criptográfica al arrancar",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET falta, el código usa la cadena fija \"fallback\" para cifrar datos, lo que permite que cualquiera que conozca el código derive la clave. Además, en modo local no se exige TOKEN_SECRET y los tokens se firman con la clave fija \"x\".",
+        "como": "Exige secretos aleatorios y suficientemente largos en todos los modos, y termina el proceso si faltan o no cumplen el formato esperado. Elimina los valores alternativos inseguros y rota los secretos de forma controlada, contemplando la migración de los datos cifrados existentes."
+      },
+      {
+        "titulo": "Verificar la estructura y longitud de los tokens",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "verifyToken compara las firmas con timingSafeEqual, que lanza una excepción si los buffers tienen distinta longitud; el catch convierte el caso en un rechazo, pero no valida explícitamente el formato ni el algoritmo del token. También acepta payloads sin comprobar que contengan los campos de usuario y rol requeridos por las rutas protegidas.",
+        "como": "Valida que el token tenga exactamente dos segmentos, que la firma decodificada mida 32 bytes y que el payload incluya campos y tipos esperados antes de autorizar. Considera usar una biblioteca JWT mantenida con algoritmo permitido, expiración y validación de claims configurados explícitamente."
+      },
+      {
+        "titulo": "Sustituir GitHub como almacén de datos transaccional",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "Las escrituras de usuarios y memorias hacen una lectura separada para obtener el SHA y luego actualizan el archivo, por lo que dos escrituras concurrentes pueden sobrescribirse o fallar por conflicto. Además, guardar cada cambio como un commit de GitHub puede generar latencia, límites de API y exposición innecesaria de cambios en el historial del repositorio.",
+        "como": "Migra los datos mutables a una base de datos con transacciones y control de concurrencia, y reserva GitHub para configuración o copias de seguridad. Mientras dure la transición, gestiona explícitamente los conflictos 409/422 con relectura y reintentos limitados, y evita operaciones de lectura-modificación-escritura sin bloqueo."
+      },
+      {
+        "titulo": "Corregir y acotar la caché de GitHub",
+        "categoria": "bug",
+        "prioridad": "media",
+        "descripcion": "GHCache.get devuelve null tanto cuando no existe una entrada como cuando se almacenó un 404, así que los archivos inexistentes vuelven a consultarse en cada petición. La caché tampoco limita su tamaño y puede crecer indefinidamente con claves distintas, mientras que la invalidación solo cubre escrituras completadas por este proceso.",
+        "como": "Devuelve un resultado que distinga entre ausencia de entrada y valor almacenado, por ejemplo mediante Map.has, y establece un tamaño máximo o una política LRU. Define una estrategia de invalidación y consistencia adecuada para varios procesos, o desactiva la caché de datos cuya frescura sea necesaria."
+      },
+      {
+        "titulo": "Completar la revisión de middleware y frontend",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El fragmento termina en la configuración de Helmet y no permite verificar el origen de CORS, la aplicación de los limitadores, el parseo de cuerpos ni las protecciones CSRF; la descripción del frontend también indica que no hay llamadas fetch ni listeners, lo que dificulta confirmar cómo se ejecutan sus acciones. Confiar en el primer proxy mediante trust proxy: 1 solo es seguro si la topología de proxy está controlada y configurada como se espera.",
+        "como": "Revisa el archivo completo para permitir únicamente los orígenes CORS necesarios, aplicar límites de tamaño al body y colocar los limitadores en las rutas sensibles; configura trust proxy según el número o las direcciones reales de proxies confiables. Añade pruebas de integración para autenticación, registro, administración y persistencia, y documenta o implementa explícitamente las interacciones del frontend."
+      }
+    ],
+    "fecha": "2026-12-07T12:43:11.305Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 10683,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar y validar el middleware y las rutas",
         "categoria": "bug",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 8751,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validar secretos y claves también en modo local",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET no está configurado, el cifrado usa la clave predecible \"fallback\", por lo que los datos cifrados pueden quedar expuestos. En modo local también se permite generar tokens con una clave fija cuando falta ANIA_TOKEN_SECRET.",
-        "como": "Valida al iniciar que ambos secretos existan en todos los entornos y termina el proceso si faltan. Genera secretos aleatorios y distintos para cifrado y firma, y rota los existentes mediante un procedimiento que vuelva a cifrar los datos."
-      },
-      {
-        "titulo": "Revisar el manejo de excepciones globales",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El manejador de uncaughtException solo registra el error y deja que el proceso siga ejecutándose en un estado potencialmente inconsistente. Los rechazos de promesas también se registran sin asociarlos a una petición ni devolver un error controlado al cliente.",
-        "como": "Usa middleware de errores de Express para capturar y responder a fallos de las rutas, y registra contexto sin filtrar secretos. Ante una excepción no controlada, cierra el servidor de forma ordenada y deja que el gestor de procesos lo reinicie."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes y actualizaciones perdidas en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite consulta el SHA y luego actualiza el archivo en dos operaciones separadas; escrituras simultáneas pueden usar el mismo SHA y fallar o sobrescribirse. Además, los 404 se cachean como null, pero GHCache.get también devuelve null cuando no hay entrada, así que los archivos inexistentes se vuelven a consultar siempre.",
-        "como": "Serializa o coordina las escrituras por ruta y reintenta los conflictos 409/422 leyendo el SHA más reciente antes de actualizar. Cambia la caché para distinguir una ausencia cacheada de una clave inexistente y añade límites de tamaño o expiración para evitar crecimiento indefinido."
-      },
-      {
-        "titulo": "Endurecer la validación de tokens y contraseñas",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken no valida que el payload tenga la estructura esperada ni que exp sea un número, y compara firmas con timingSafeEqual sin comprobar antes que tengan la misma longitud. scryptSync bloquea el event loop durante el registro y el inicio de sesión, lo que permite degradar la disponibilidad con muchas solicitudes.",
-        "como": "Valida formato, algoritmo, expiración y campos obligatorios del token, comprobando longitudes antes de comparar firmas; considera una biblioteca JWT mantenida con expiración explícita. Sustituye scryptSync por la API asíncrona de scrypt y limita también la longitud de las contraseñas recibidas."
-      },
-      {
-        "titulo": "Completar la configuración de middleware, CORS y frontend",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "El fragmento de servidor está truncado en la configuración de Helmet, por lo que no se puede comprobar el orden de los middlewares, el parseo de JSON ni la aplicación de los limitadores. El frontend reporta 29 etiquetas script y ninguna función, escucha de eventos o solicitud fetch, lo que sugiere código muerto o una interfaz que no puede comunicarse con la API.",
-        "como": "Revisa el archivo completo y configura CORS con una lista explícita de orígenes permitidos, límites de tamaño para el body y limitadores en las rutas sensibles. Audita los scripts del HTML, elimina los que no se usan o conecta la interfaz con la API mediante handlers verificables y mensajes de error visibles."
-      }
-    ],
-    "fecha": "2026-12-01T20:28:47.536Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 13241,
     "fuente": "ia"
   }
 ]
