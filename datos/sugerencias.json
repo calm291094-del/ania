@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validar secretos y configuración también en modo local",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET no está definida, se usa la cadena fija \"fallback\" para derivar la clave de cifrado, por lo que los datos locales pueden cifrarse con una clave conocida. TOKEN_SECRET también tiene un valor alternativo fijo al firmar y verificar tokens, lo que permite falsificar sesiones si no se configura.",
+        "como": "Falla al iniciar si faltan ANIA_SECRET o ANIA_TOKEN_SECRET en cualquier entorno y elimina los valores alternativos inseguros. Valida además la longitud y el formato de las claves VAPID antes de habilitar push."
+      },
+      {
+        "titulo": "Evitar perder escrituras concurrentes en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA por separado de la escritura y no controla conflictos 409/422, así que dos actualizaciones simultáneas del mismo archivo pueden sobrescribirse o fallar. La caché de lectura tampoco evita que una instancia use datos desactualizados mientras otra instancia modifica el repositorio.",
+        "como": "Serializa las escrituras por ruta y, ante un conflicto, vuelve a leer el SHA y aplica una política explícita de reintento o rechazo. Para datos de usuarios y sesiones, considera una base de datos transaccional en lugar de GitHub como almacén concurrente."
+      },
+      {
+        "titulo": "Corregir la gestión de errores de procesos",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El manejador de uncaughtException solo registra el error y deja el proceso activo, aunque su estado puede ser inconsistente. Los errores de fetch y de las rutas asíncronas también necesitan una respuesta controlada para evitar rechazos no gestionados o solicitudes colgadas.",
+        "como": "Ante una excepción no capturada, registra el error y termina el proceso para que el supervisor pueda reiniciarlo; usa cierre ordenado para liberar recursos. Centraliza el manejo de errores de Express y comprueba explícitamente estados HTTP, tiempos de espera y errores de red en las llamadas a GitHub."
+      },
+      {
+        "titulo": "Endurecer la autenticación y el almacenamiento de contraseñas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Los tokens duran 30 días y no incluyen revocación, mientras que el verificador no valida de forma estricta el formato del token ni el tipo de payload. scryptSync es síncrono y puede bloquear el event loop durante registros e inicios de sesión.",
+        "como": "Usa scrypt asíncrono con parámetros y formato versionados, limita la longitud de las entradas y valida estrictamente la estructura y expiración del token. Reduce la duración de los tokens y añade revocación mediante rotación de secretos o sesiones almacenadas en servidor."
+      },
+      {
+        "titulo": "Completar y verificar la configuración del middleware y del frontend",
+        "categoria": "feature",
+        "prioridad": "media",
+        "descripcion": "El fragmento termina dentro de la configuración de Helmet, por lo que no se puede verificar que CORS, el límite general, el parser JSON y los limitadores específicos se apliquen correctamente a las rutas. El resumen del frontend indica que no hay fetch ni listeners, lo que sugiere que la interfaz no está conectada a una API interactiva.",
+        "como": "Revisa el orden de los middleware y aplica CORS con una lista explícita de orígenes, límites de tamaño para el cuerpo y limitadores en las rutas sensibles. Añade llamadas a la API y manejadores de eventos en la interfaz, con estados visibles de carga, error y confirmación."
+      }
+    ],
+    "fecha": "2026-12-08T13:57:30.275Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 9277,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validar la configuración criptográfica al arrancar",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 9164,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar el análisis del servidor",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El fragmento termina dentro de la configuración de Helmet, por lo que no permite verificar el montaje de rutas, CORS, validaciones ni el orden de middlewares. El HTML resumido tampoco permite evaluar accesibilidad, interacción o integración con la API.",
-        "como": "Comparte el resto de servidor.js y el contenido relevante de public/index.html para revisar esos puntos. Mientras tanto, valida que las rutas estén protegidas y que Express gestione errores de forma centralizada."
-      },
-      {
-        "titulo": "Eliminar secretos y valores de respaldo inseguros",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET falta, el cifrado usa una clave predecible derivada de \"fallback\"; si ANIA_TOKEN_SECRET falta, los tokens se firman con la clave fija \"x\". Esto puede permitir descifrar datos o falsificar sesiones cuando la configuración está incompleta.",
-        "como": "Rechaza el arranque si faltan secretos en cualquier entorno y no uses valores predeterminados para claves criptográficas. Rota las claves expuestas y planifica la migración de los datos cifrados con la clave anterior."
-      },
-      {
-        "titulo": "Corregir el manejo de errores fatales y las promesas",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El listener de uncaughtException solo registra el error y deja el proceso activo, aunque su estado podría ser inconsistente. Además, en Express 4 los errores de handlers asíncronos no se propagan automáticamente al middleware de errores sin captura o un wrapper.",
-        "como": "Ante uncaughtException, registra el error y termina el proceso para que el gestor de despliegue lo reinicie; conserva un manejador de salida ordenada. Envuelve las rutas async con captura de errores y añade un middleware final que responda sin filtrar detalles internos."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA en una petición separada y luego actualiza el archivo, por lo que dos escrituras simultáneas pueden usar el mismo SHA y provocar conflictos o sobrescrituras. Las escrituras consecutivas de usuarios o memorias también serializan todo el estado y pueden perder cambios de una de ellas.",
-        "como": "Usa almacenamiento diseñado para escrituras transaccionales o serializa las actualizaciones por archivo con lectura-modificación-escritura y reintentos ante conflictos 409. Evita usar commits a GitHub como base de datos para datos mutables y de alta frecuencia."
-      },
-      {
-        "titulo": "Validar tokens, contraseñas y configuración del proxy",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "verifyToken compara firmas con timingSafeEqual sin comprobar que tengan la misma longitud, y no valida la forma ni el tipo de los campos del token. trust proxy está fijado en 1 y solo es correcto si la topología real tiene exactamente un proxy confiable; una configuración distinta puede falsear IPs y afectar los límites de solicitudes.",
-        "como": "Comprueba longitud y formato de la firma antes de compararla, valida explícitamente exp y los campos requeridos, y usa una biblioteca JWT mantenida o conserva una implementación con pruebas. Configura trust proxy según la infraestructura real y usa hashing de contraseñas asíncrono para no bloquear el event loop."
-      }
-    ],
-    "fecha": "2026-12-03T01:39:15.720Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 8751,
     "fuente": "ia"
   }
 ]
