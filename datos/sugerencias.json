@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar la revisión del servidor y del frontend",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El código compartido termina a mitad de la configuración de Helmet y no incluye rutas ni el resto del middleware, así que no permite comprobar la seguridad ni el comportamiento de la aplicación completa. La descripción del frontend también indica que no contiene llamadas fetch ni listeners, lo que podría impedir su interactividad si no usa otro mecanismo.",
+        "como": "Comparte el archivo completo y verifica que las funciones de la interfaz estén definidas y conectadas a eventos. Añade pruebas de integración para las rutas y los flujos principales del frontend."
+      },
+      {
+        "titulo": "Validar secretos y configuración al iniciar",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET falta, el cifrado usa una clave derivada del valor predecible «fallback», exponiendo los datos cifrados a quien conozca el código. Además, TOKEN_SECRET puede caer en el valor fijo «x» y el modo local no valida estos secretos.",
+        "como": "Falla el inicio en cualquier modo cuando falten secretos criptográficos y elimina los valores por defecto inseguros. Genera claves aleatorias fuera del proceso, guárdalas en variables de entorno y documenta cómo rotarlas."
+      },
+      {
+        "titulo": "Endurecer la verificación de tokens",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken compara buffers con longitudes potencialmente distintas mediante timingSafeEqual, lo que puede lanzar una excepción y convertir tokens malformados en errores silenciosos. El token tampoco valida estructura, algoritmo o campos de identidad antes de aceptarlo.",
+        "como": "Comprueba primero que el token tenga exactamente dos partes y que la firma tenga la longitud esperada; luego compara buffers de tamaño fijo. Valida explícitamente exp, id y rol, y considera usar una biblioteca JWT mantenida con expiración y rotación de claves."
+      },
+      {
+        "titulo": "Evitar pérdidas de datos en escrituras concurrentes",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA y luego reemplaza el archivo en GitHub, pero dos escrituras simultáneas pueden partir del mismo SHA y una fallará o sobrescribirá cambios recientes. La caché local de proceso tampoco evita condiciones de carrera ni coordina varias instancias del servidor.",
+        "como": "Serializa las operaciones de lectura-modificación-escritura por archivo y maneja respuestas de conflicto con relectura y reintento limitado. Para producción, usa una base de datos transaccional en lugar de GitHub como almacén mutable de usuarios y sesiones."
+      },
+      {
+        "titulo": "Limitar el tamaño y endurecer el procesamiento de solicitudes",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "El fragmento no muestra límites para cuerpos JSON ni configuración completa de CORS; cuerpos grandes pueden consumir memoria y una política permisiva de orígenes puede facilitar solicitudes no deseadas. trust proxy: 1 también debe corresponder exactamente a la topología del proxy para que los limitadores usen IP fiables.",
+        "como": "Configura express.json con un límite pequeño y explícito, y define una lista de orígenes permitidos para CORS. Ajusta trust proxy al número o rango real de proxies y verifica que los limitadores identifiquen correctamente a cada cliente."
+      }
+    ],
+    "fecha": "2026-12-09T15:58:14.618Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 9931,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validar secretos y configuración también en modo local",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 7613,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar la revisión del middleware y las rutas",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El código termina en mitad de una cadena (`crossOriginResourcePolicy`), así que el fragmento no permite verificar que el servidor compile ni revisar rutas, validación de entradas y controles de acceso. Además, el frontend declara no tener `fetch()` ni listeners, lo que sugiere que la interfaz no está conectada a la API o que su funcionalidad depende de mecanismos no mostrados.",
-        "como": "Completa el fragmento y valida el arranque con una prueba de integración que recorra las rutas principales. Comprueba que cada ruta aplique autenticación y autorización adecuadas y que el frontend invoque la API mediante interacciones reales."
-      },
-      {
-        "titulo": "Fail closed ante secretos ausentes y errores fatales",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "En modo local, la clave de cifrado se deriva de la cadena pública `fallback`, y los tokens pueden firmarse con `x` si falta `ANIA_TOKEN_SECRET`. El manejador de `uncaughtException` solo registra el error y deja el proceso activo, aunque su estado podría ser inconsistente.",
-        "como": "Rechaza el arranque si faltan secretos en cualquier modo y elimina los valores de reserva inseguros. Ante una excepción no capturada, registra el fallo y termina el proceso para que el supervisor lo reinicie."
-      },
-      {
-        "titulo": "Endurecer validación y verificación de tokens",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "`verifyToken` no valida el formato ni los tipos de los campos del payload y usa `timingSafeEqual` sin comprobar antes que ambas firmas tengan la misma longitud. Los tokens duran 30 días y no hay un mecanismo visible para revocarlos tras cerrar sesión o cambiar una contraseña.",
-        "como": "Valida estrictamente el esquema del payload, el algoritmo y la longitud de la firma antes de compararla, y rechaza tokens malformados. Reduce la vigencia y añade revocación mediante versiones de sesión o una lista de tokens invalidados."
-      },
-      {
-        "titulo": "Evitar pérdida de escrituras concurrentes en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "`ghWrite` obtiene el SHA y luego actualiza el archivo en dos pasos, de modo que escrituras simultáneas pueden sobrescribirse o fallar por conflictos. GitHub se usa como almacén de datos por petición, lo que también añade latencia y límites de API, mientras que la caché de 30 segundos puede servir lecturas obsoletas.",
-        "como": "Serializa las escrituras por archivo y trata los conflictos de SHA con una lectura y reintento controlados, o migra los datos transaccionales a una base de datos. Añade expiración y límites de tamaño a la caché, además de manejo explícito de cuotas, reintentos y tiempos de espera."
-      },
-      {
-        "titulo": "Usar hashing de contraseñas asíncrono y validar credenciales",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "`scryptSync` bloquea el event loop durante el registro y cada intento de inicio de sesión, lo que puede degradar el servicio bajo carga. `checkPass` tampoco comprueba explícitamente el prefijo `scrypt` ni la estructura del hash almacenado antes de procesarlo.",
-        "como": "Usa `crypto.scrypt` asíncrono con parámetros de coste configurables y un formato versionado para permitir actualizaciones futuras. Valida el formato y las longitudes del salt y del hash, y añade pruebas para hashes inválidos y contraseñas límite."
-      }
-    ],
-    "fecha": "2026-12-04T03:55:39.548Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 9164,
     "fuente": "ia"
   }
 ]
