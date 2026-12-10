@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar la auditoría del middleware y las rutas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El fragmento termina a mitad de la configuración de Helmet, así que no permite verificar CORS, el análisis del cuerpo, los limitadores ni la autorización de las rutas. El HTML también declara 29 scripts, pero ninguno usa funciones, fetch ni listeners, lo que sugiere que la interfaz podría no ejecutar sus acciones.",
+        "como": "Revisar el archivo completo y comprobar que cada endpoint sensible aplica autenticación, validación y límites adecuados. Probar registro, inicio de sesión y funciones del frontend con pruebas automatizadas y errores visibles."
+      },
+      {
+        "titulo": "Eliminar los secretos y valores criptográficos de respaldo",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "La clave AES se deriva de la cadena predecible «fallback» cuando ANIA_SECRET no está configurada, y los tokens usan «x» si falta ANIA_TOKEN_SECRET. En modo local estas rutas pueden habilitar cifrado y sesiones con secretos conocidos, mientras que la advertencia no impide arrancar.",
+        "como": "Validar al inicio que ambos secretos existan y tengan entropía suficiente, también en modo local, y abortar el arranque si faltan. Rotar las claves comprometidas y usar un gestor de secretos para la configuración de despliegue."
+      },
+      {
+        "titulo": "Endurecer la validación de tokens y contraseñas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken no valida la estructura ni el tipo de los campos antes de comparar firmas, y timingSafeEqual lanza una excepción si las longitudes difieren, aunque el catch la convierte en rechazo. Las contraseñas se procesan con scryptSync, que bloquea el event loop, y checkPass no verifica explícitamente el formato o tamaño del hash almacenado.",
+        "como": "Validar formato, longitud, expiración y campos del token antes de usarlo, y comparar firmas de longitud fija. Usar scrypt asíncrono con parámetros configurables, validar hashes almacenados y limitar el costo computacional de autenticaciones."
+      },
+      {
+        "titulo": "Evitar pérdidas y conflictos en la persistencia de GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite vuelve a consultar el SHA antes de cada escritura, pero no serializa operaciones concurrentes ni recupera conflictos 409, por lo que escrituras simultáneas pueden sobrescribirse o fallar. Además, ghRead cachea un 404 como null, pero GHCache.get también devuelve null para una entrada ausente, así que ese resultado nunca se distingue de un cache miss.",
+        "como": "Implementar una cola o bloqueo por archivo y manejar explícitamente los conflictos de SHA mediante relectura y reintento controlado. Representar los aciertos negativos de caché con un valor centinela y aplicar invalidación y expiración verificables."
+      },
+      {
+        "titulo": "Configurar límites operativos y manejo seguro de errores",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "El listener de uncaughtException solo registra el error y deja el proceso activo en un estado potencialmente inconsistente, mientras que las llamadas a GitHub carecen de timeout y reintentos controlados. La caché de GitHub tampoco tiene límite de tamaño, lo que puede retener entradas indefinidamente si hay muchas rutas distintas dentro del TTL.",
+        "como": "Tras un uncaughtException, registrar el error y cerrar el servidor de forma ordenada para que el supervisor reinicie el proceso; centralizar también el manejo de errores de Express. Añadir timeout y reintentos con backoff a las llamadas externas y limitar la caché mediante tamaño máximo o una política LRU."
+      }
+    ],
+    "fecha": "2026-12-10T17:45:05.721Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 11687,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar la revisión del servidor y del frontend",
         "categoria": "bug",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 8412,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Evitar secretos y claves de cifrado por defecto",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "La clave de cifrado se deriva de la cadena pública «fallback» si ANIA_SECRET falta, lo que permite descifrar los datos cifrados. Además, makeToken y verifyToken usan «x» si falta ANIA_TOKEN_SECRET, haciendo predecibles las firmas en modo local.",
-        "como": "Rechaza el arranque si falta cualquiera de los secretos necesarios y elimina los valores alternativos inseguros. Genera secretos aleatorios robustos y guárdalos en variables de entorno protegidas."
-      },
-      {
-        "titulo": "Validar y restringir la confianza en proxies",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "trust proxy está fijado a 1, por lo que una configuración distinta del proxy de despliegue podría permitir falsificar la IP que Express utiliza. Esto puede debilitar los limitadores de solicitudes basados en IP.",
-        "como": "Configura trust proxy según la topología real del despliegue o mediante una variable de entorno validada. Verifica que las cabeceras forwarded solo las establezca un proxy de confianza."
-      },
-      {
-        "titulo": "Corregir la verificación de tokens y su revocación",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken compara con timingSafeEqual dos buffers de longitud variable; si las longitudes difieren, la función lanza una excepción y cae en el catch. Los tokens duran 30 días y no se muestra un mecanismo para revocarlos tras cerrar sesión o cambiar credenciales.",
-        "como": "Comprueba que la firma tenga el formato y la longitud esperados antes de compararla, y valida explícitamente la estructura y expiración del payload. Usa tokens de vida más corta y un identificador de sesión revocable o una lista de revocación."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes que sobrescriban datos",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "En GitHub, ghWrite obtiene el SHA mediante una lectura separada y después hace PUT; dos escrituras simultáneas pueden competir, causar conflictos o perder actualizaciones. Esto afecta especialmente a usuarios, memorias y registros compartidos.",
-        "como": "Serializa las escrituras por archivo y vuelve a leer el SHA y reintentar ante conflictos 409 o 422. Para datos con escrituras frecuentes o concurrentes, migra a una base de datos transaccional en lugar de usar commits de GitHub como almacenamiento."
-      },
-      {
-        "titulo": "Hacer explícito el estado del frontend y sus interacciones",
-        "categoria": "ux",
-        "prioridad": "media",
-        "descripcion": "La descripción del frontend indica que hay 29 etiquetas script, pero ninguna función, llamada fetch ni addEventListener, lo que sugiere que la interfaz no ejecuta interacciones ni se comunica con este backend. Los usuarios podrían ver controles que parecen funcionales sin recibir respuesta.",
-        "como": "Conecta la interfaz con los endpoints mediante funciones y listeners explícitos, y maneja estados de carga, éxito y error. Si la interfaz aún es estática, presenta claramente las acciones no disponibles y añade pruebas de flujo para las funciones implementadas."
-      }
-    ],
-    "fecha": "2026-12-05T11:31:31.672Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 7613,
     "fuente": "ia"
   }
 ]
