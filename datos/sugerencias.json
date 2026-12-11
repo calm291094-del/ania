@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Evitar una clave de cifrado de respaldo predecible",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si ANIA_SECRET falta en modo local, KEY se deriva del texto público \"fallback\", por lo que los datos cifrados no quedan protegidos frente a quien conozca el código. La advertencia no evita que el servidor arranque ni que persista información sensible con esa clave.",
+        "como": "Valida ANIA_SECRET al iniciar y detén el proceso si no está definida, tanto en modo local como en nube. Deriva claves con una función adecuada como scrypt o HKDF y define un procedimiento de rotación que permita descifrar los datos existentes."
+      },
+      {
+        "titulo": "Validar tokens y endurecer su firma",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken compara firmas con timingSafeEqual sin comprobar que tengan la misma longitud, lo que puede lanzar una excepción que queda ocultada por el catch. Además, no valida la forma ni los tipos de los campos del payload y usa una clave de respaldo débil si TOKEN_SECRET no está configurado.",
+        "como": "Comprueba formato y longitud antes de comparar firmas, y valida explícitamente exp, id y rol después de decodificar el payload. En producción, exige TOKEN_SECRET y considera una biblioteca JWT mantenida para gestionar expiración y validación de claims."
+      },
+      {
+        "titulo": "Corregir la confianza en el proxy",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "trust proxy está fijado a 1, lo que solo es seguro si la topología garantiza exactamente un proxy de confianza y bloquea el acceso directo al servidor. Si esa suposición no se cumple, un cliente puede falsificar la IP que Express usa para los límites de solicitudes.",
+        "como": "Configura trust proxy según los proxies reales de despliegue, mediante una IP, subred o función de confianza específica. Verifica que el servidor no sea accesible directamente desde Internet y prueba que X-Forwarded-For no permita eludir los limitadores."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "ghWrite obtiene el SHA actual y luego actualiza el archivo, pero dos escrituras simultáneas pueden partir del mismo SHA y provocar conflictos o sobrescrituras de datos recientes. Esto afecta especialmente a usuarios, memorias y registros compartidos en un backend con varias instancias.",
+        "como": "Serializa las escrituras por ruta y, ante un conflicto 409, vuelve a leer el archivo y reintenta aplicando la modificación sobre la versión más reciente. Para datos transaccionales o de alta frecuencia, sustituye GitHub Contents API por una base de datos con operaciones atómicas."
+      },
+      {
+        "titulo": "Hacer persistente y distribuido el rate limiting",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Los limitadores predeterminados guardan contadores en memoria, así que se reinician al reiniciar el proceso y no coordinan límites entre varias instancias. En despliegues escalados, un atacante puede repartir solicitudes entre instancias y superar con facilidad los límites configurados.",
+        "como": "Configura un almacén compartido compatible, como Redis, para los limitadores de inicio de sesión y registro. Mantén límites específicos por cuenta además de los límites por IP y supervisa las respuestas 429 para ajustar umbrales."
+      }
+    ],
+    "fecha": "2026-12-11T19:01:59.628Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 13402,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar la auditoría del middleware y las rutas",
         "categoria": "bug",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 10683,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar y validar el middleware y las rutas",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El código está truncado dentro de la configuración de Helmet, así que no se puede verificar que el servidor arranque ni revisar las rutas y controles posteriores. Además, el frontend declara 29 scripts, pero no muestra funciones, solicitudes ni manejadores de eventos, lo que sugiere que la interfaz puede no estar conectada al backend.",
-        "como": "Revisa el archivo completo, valida la sintaxis y añade una prueba de arranque y pruebas de integración para las rutas. Comprueba que las acciones de la interfaz llamen a los endpoints previstos y que los errores se presenten al usuario."
-      },
-      {
-        "titulo": "Eliminar valores secretos de respaldo y validar la configuración al arrancar",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET no está definido, el cifrado usa una clave predecible derivada de la cadena \"fallback\"; en modo local, la validación actual no impide que el servidor arranque así. En modo nube, TOKEN_SECRET se valida, pero la función de token todavía tiene un fallback débil que podría usarse por error en otros modos.",
-        "como": "Falla el arranque si faltan ANIA_SECRET o ANIA_TOKEN_SECRET en cualquier modo que gestione datos sensibles, y elimina los valores de respaldo. Usa secretos aleatorios almacenados en el entorno y establece procedimientos para rotarlos sin perder acceso a los datos cifrados."
-      },
-      {
-        "titulo": "Endurecer la validación de tokens y contraseñas",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "La verificación del token no comprueba que el payload contenga los campos esperados ni valida explícitamente la longitud de las firmas antes de compararlas. Las contraseñas se procesan con scryptSync, que bloquea el event loop durante el cálculo, y el formato almacenado no codifica parámetros para facilitar ajustes futuros.",
-        "como": "Valida el formato, los campos y la expiración del token, y compara firmas de longitud fija tras decodificarlas. Sustituye scryptSync por la API asíncrona de scrypt, valida límites de longitud de contraseña y documenta los parámetros del hash."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes y pérdida de actualizaciones en GitHub",
-        "categoria": "rendimiento",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA en una solicitud y luego escribe en otra; dos escrituras simultáneas pueden usar el mismo SHA y una fallar o sobrescribir cambios recientes. Además, las operaciones de lectura y escritura contra GitHub no tienen timeout ni reintentos, y cada escritura incurre en una lectura adicional.",
-        "como": "Serializa las escrituras por archivo y gestiona los conflictos 409/422 volviendo a leer el contenido y aplicando la actualización de forma segura. Añade timeouts, reintentos limitados con espera incremental y métricas para errores y límites de la API."
-      },
-      {
-        "titulo": "Ajustar la confianza en el proxy y la limitación de peticiones",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "trust proxy está fijado a 1, una configuración que solo es segura si la infraestructura tiene exactamente un proxy confiable; una topología distinta puede permitir suplantar la IP que usan los limitadores. Los rate limiters en memoria tampoco comparten contadores entre varias instancias del servidor.",
-        "como": "Configura trust proxy según la topología real de despliegue y verifica que Express obtiene la IP esperada antes de aplicar límites. En despliegues con varias instancias, usa un almacén compartido para los limitadores y define límites específicos para endpoints costosos."
-      }
-    ],
-    "fecha": "2026-12-06T11:25:36.357Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 8412,
     "fuente": "ia"
   }
 ]
