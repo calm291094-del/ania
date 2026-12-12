@@ -2,6 +2,60 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar la revisión del middleware y las rutas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El fragmento termina dentro de la configuración de Helmet y no muestra rutas ni middlewares posteriores, así que no se puede comprobar el orden de CORS, límites de peticiones ni autenticación. El frontend descrito tampoco incluye llamadas de red ni listeners, lo que puede dejar la interfaz sin comunicación con el backend.",
+        "como": "Revisa el archivo completo y verifica que `express.json()` y los limitadores se apliquen antes de las rutas, y que cada ruta sensible use autenticación y autorización. Implementa en el frontend las llamadas y los manejadores de eventos que necesite la interfaz, y añade pruebas de integración para los flujos principales."
+      },
+      {
+        "titulo": "No continuar el proceso tras una excepción no controlada",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El manejador de `uncaughtException` solo registra el error y permite que el servidor siga ejecutándose en un estado potencialmente inconsistente. Además, `unhandledRejection` registra el problema, pero no garantiza un cierre controlado ni la recuperación de las solicitudes afectadas.",
+        "como": "Ante una excepción no controlada, registra el error y termina el proceso para que el supervisor lo reinicie. Añade un cierre ordenado que deje de aceptar conexiones y persista o libere recursos antes de salir."
+      },
+      {
+        "titulo": "Eliminar claves criptográficas de reserva y validar la configuración",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si `ANIA_SECRET` falta en modo local, la clave de cifrado se deriva de la cadena pública `fallback`, por lo que los datos cifrados no quedan protegidos frente a quien conozca el código. Si `ANIA_TOKEN_SECRET` falta, los tokens se firman con la clave predecible `x`; además, la validación obligatoria solo se ejecuta fuera del modo local.",
+        "como": "Rechaza el arranque cuando falte cualquier secreto requerido, también en modo local si se van a cifrar datos o firmar tokens. Genera secretos aleatorios independientes para cifrado y tokens, y rota ambos invalidando sesiones o migrando los datos cifrados."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes con GitHub como base de datos",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "`ghWrite` obtiene el SHA y luego actualiza el archivo en dos pasos; dos escrituras simultáneas pueden usar el mismo SHA y una fallará, o sobrescribir cambios recientes. Guardar usuarios y memorias como documentos completos también aumenta los conflictos y hace que GitHub API sea frágil como almacenamiento transaccional.",
+        "como": "Usa un almacén con transacciones y control de concurrencia, como PostgreSQL, para los datos que cambian con frecuencia. Si mantienes GitHub temporalmente, serializa escrituras por archivo, reintenta conflictos `409`/`422` leyendo el SHA actualizado y responde con un error controlado si persisten."
+      },
+      {
+        "titulo": "Corregir la caché de GitHub y endurecer el cliente HTTP",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "La caché no distingue de forma fiable un archivo inexistente de una entrada ausente: `get` devuelve `null` en ambos casos, así que los resultados `404` pueden provocar consultas repetidas. Las llamadas a `fetch` tampoco tienen timeout ni reintentos, y los errores descartan el cuerpo de respuesta útil de GitHub.",
+        "como": "Representa los fallos de caché con un centinela distinto de `null` y añade límites de tamaño o una política de expiración controlada. Configura timeouts, reintentos con espera exponencial para errores transitorios y registro seguro del estado y cuerpo de error, sin exponer tokens."
+      },
+      {
+        "titulo": "Reforzar la validación de tokens y contraseñas",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "`verifyToken` no valida la estructura del payload ni comprueba que `s` y la firma tengan la misma longitud antes de `timingSafeEqual`, y acepta tokens sin verificar campos como usuario o rol. El uso de `scryptSync` bloquea el event loop durante cada registro o inicio de sesión, y `checkPass` no valida explícitamente el formato guardado.",
+        "como": "Valida longitud y formato del token, compara firmas de longitud fija y comprueba explícitamente expiración, identificador de usuario y permisos contra datos vigentes. Usa `crypto.scrypt` asíncrono con parámetros configurables y valida el formato del hash antes de comparar; añade límites por cuenta además de por IP."
+      }
+    ],
+    "fecha": "2026-12-12T17:45:15.950Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 11966,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Evitar una clave de cifrado de respaldo predecible",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +239,6 @@
       "package.json"
     ],
     "duracionMs": 9277,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validar la configuración criptográfica al arrancar",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET falta, el código usa la cadena fija \"fallback\" para cifrar datos, lo que permite que cualquiera que conozca el código derive la clave. Además, en modo local no se exige TOKEN_SECRET y los tokens se firman con la clave fija \"x\".",
-        "como": "Exige secretos aleatorios y suficientemente largos en todos los modos, y termina el proceso si faltan o no cumplen el formato esperado. Elimina los valores alternativos inseguros y rota los secretos de forma controlada, contemplando la migración de los datos cifrados existentes."
-      },
-      {
-        "titulo": "Verificar la estructura y longitud de los tokens",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "verifyToken compara las firmas con timingSafeEqual, que lanza una excepción si los buffers tienen distinta longitud; el catch convierte el caso en un rechazo, pero no valida explícitamente el formato ni el algoritmo del token. También acepta payloads sin comprobar que contengan los campos de usuario y rol requeridos por las rutas protegidas.",
-        "como": "Valida que el token tenga exactamente dos segmentos, que la firma decodificada mida 32 bytes y que el payload incluya campos y tipos esperados antes de autorizar. Considera usar una biblioteca JWT mantenida con algoritmo permitido, expiración y validación de claims configurados explícitamente."
-      },
-      {
-        "titulo": "Sustituir GitHub como almacén de datos transaccional",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "Las escrituras de usuarios y memorias hacen una lectura separada para obtener el SHA y luego actualizan el archivo, por lo que dos escrituras concurrentes pueden sobrescribirse o fallar por conflicto. Además, guardar cada cambio como un commit de GitHub puede generar latencia, límites de API y exposición innecesaria de cambios en el historial del repositorio.",
-        "como": "Migra los datos mutables a una base de datos con transacciones y control de concurrencia, y reserva GitHub para configuración o copias de seguridad. Mientras dure la transición, gestiona explícitamente los conflictos 409/422 con relectura y reintentos limitados, y evita operaciones de lectura-modificación-escritura sin bloqueo."
-      },
-      {
-        "titulo": "Corregir y acotar la caché de GitHub",
-        "categoria": "bug",
-        "prioridad": "media",
-        "descripcion": "GHCache.get devuelve null tanto cuando no existe una entrada como cuando se almacenó un 404, así que los archivos inexistentes vuelven a consultarse en cada petición. La caché tampoco limita su tamaño y puede crecer indefinidamente con claves distintas, mientras que la invalidación solo cubre escrituras completadas por este proceso.",
-        "como": "Devuelve un resultado que distinga entre ausencia de entrada y valor almacenado, por ejemplo mediante Map.has, y establece un tamaño máximo o una política LRU. Define una estrategia de invalidación y consistencia adecuada para varios procesos, o desactiva la caché de datos cuya frescura sea necesaria."
-      },
-      {
-        "titulo": "Completar la revisión de middleware y frontend",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "El fragmento termina en la configuración de Helmet y no permite verificar el origen de CORS, la aplicación de los limitadores, el parseo de cuerpos ni las protecciones CSRF; la descripción del frontend también indica que no hay llamadas fetch ni listeners, lo que dificulta confirmar cómo se ejecutan sus acciones. Confiar en el primer proxy mediante trust proxy: 1 solo es seguro si la topología de proxy está controlada y configurada como se espera.",
-        "como": "Revisa el archivo completo para permitir únicamente los orígenes CORS necesarios, aplicar límites de tamaño al body y colocar los limitadores en las rutas sensibles; configura trust proxy según el número o las direcciones reales de proxies confiables. Añade pruebas de integración para autenticación, registro, administración y persistencia, y documenta o implementa explícitamente las interacciones del frontend."
-      }
-    ],
-    "fecha": "2026-12-07T12:43:11.305Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 10683,
     "fuente": "ia"
   }
 ]
