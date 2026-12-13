@@ -5,6 +5,53 @@
         "titulo": "Completar la revisión del middleware y las rutas",
         "categoria": "bug",
         "prioridad": "alta",
+        "descripcion": "El fragmento termina dentro de la configuración de Helmet, así que no permite verificar el registro de middleware, CORS, limitadores ni rutas. Además, la descripción del frontend indica que no contiene llamadas fetch ni manejadores de eventos, lo que podría dejar la interfaz sin comunicación funcional con el servidor.",
+        "como": "Revisar el archivo completo y confirmar que cada ruta sensible aplica autenticación y autorización antes de acceder a datos. Añadir pruebas de integración que verifiquen registro, inicio de sesión, CORS y las operaciones principales del frontend."
+      },
+      {
+        "titulo": "Fallar al arrancar si faltan secretos o son inseguros",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "En modo local, la clave de cifrado se deriva de la cadena fija fallback cuando ANIA_SECRET no está definida, por lo que los datos cifrados no quedan protegidos con un secreto privado. También se firma con TOKEN_SECRET || 'x', lo que permitiría falsificar sesiones si se ejecuta una configuración incompleta.",
+        "como": "Validar ANIA_SECRET y ANIA_TOKEN_SECRET en todos los modos y detener el proceso si faltan o no tienen suficiente entropía. Eliminar los valores de respaldo y rotar los secretos mediante un procedimiento que contemple los datos y tokens existentes."
+      },
+      {
+        "titulo": "Corregir la caché para distinguir valores nulos y evitar escrituras perdidas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "GHCache.get devuelve null tanto cuando no hay entrada como cuando el archivo se cacheó con 404, así que las lecturas de archivos ausentes repiten llamadas a GitHub. Además, ghWrite obtiene el SHA y actualiza el archivo en operaciones separadas; escrituras concurrentes pueden usar un SHA obsoleto y fallar o sobrescribirse.",
+        "como": "Representar explícitamente los estados de caché, por ejemplo con una comprobación de store.has, y aplicar TTL también a las entradas negativas. Serializar escrituras por ruta y gestionar respuestas 409 releyendo el SHA y reintentando de forma acotada."
+      },
+      {
+        "titulo": "Usar almacenamiento persistente y atómico para datos de producción",
+        "categoria": "rendimiento",
+        "prioridad": "alta",
+        "descripcion": "Guardar usuarios y memorias mediante commits a la API de contenidos de GitHub convierte cada cambio en una operación remota lenta y puede exponer información sensible en el historial del repositorio, aunque el contenido esté cifrado. En modo local, scryptSync bloquea el event loop durante el cálculo de contraseñas y las escrituras pueden dejar archivos incompletos si el proceso se interrumpe.",
+        "como": "Migrar datos operativos a una base de datos con controles de acceso, copias de seguridad y transacciones, reservando GitHub para configuración no sensible. Usar crypto.scrypt asíncrono y escrituras locales atómicas mediante archivo temporal y rename."
+      },
+      {
+        "titulo": "Endurecer la validación de tokens, contraseñas y proxy",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "verifyToken no valida la estructura ni los tipos del payload y compara buffers de longitud variable con timingSafeEqual, lo que puede provocar excepciones que se ocultan como sesiones inválidas; además, los tokens no incluyen revocación. Con trust proxy fijado a 1, una topología distinta de la esperada puede hacer que la IP usada por los limitadores dependa de encabezados reenviados no confiables.",
+        "como": "Validar formato, algoritmo, expiración y campos del token antes de aceptarlo, y añadir revocación o sesiones con identificador y vencimiento controlado en servidor. Configurar trust proxy según los saltos reales de la plataforma y comprobar mediante pruebas que los limitadores identifican correctamente la IP del cliente."
+      }
+    ],
+    "fecha": "2026-12-13T17:02:36.263Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 13315,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
+        "titulo": "Completar la revisión del middleware y las rutas",
+        "categoria": "bug",
+        "prioridad": "alta",
         "descripcion": "El fragmento termina dentro de la configuración de Helmet y no muestra rutas ni middlewares posteriores, así que no se puede comprobar el orden de CORS, límites de peticiones ni autenticación. El frontend descrito tampoco incluye llamadas de red ni listeners, lo que puede dejar la interfaz sin comunicación con el backend.",
         "como": "Revisa el archivo completo y verifica que `express.json()` y los limitadores se apliquen antes de las rutas, y que cada ruta sensible use autenticación y autorización. Implementa en el frontend las llamadas y los manejadores de eventos que necesite la interfaz, y añade pruebas de integración para los flujos principales."
       },
@@ -192,53 +239,6 @@
       "package.json"
     ],
     "duracionMs": 9931,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validar secretos y configuración también en modo local",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET no está definida, se usa la cadena fija \"fallback\" para derivar la clave de cifrado, por lo que los datos locales pueden cifrarse con una clave conocida. TOKEN_SECRET también tiene un valor alternativo fijo al firmar y verificar tokens, lo que permite falsificar sesiones si no se configura.",
-        "como": "Falla al iniciar si faltan ANIA_SECRET o ANIA_TOKEN_SECRET en cualquier entorno y elimina los valores alternativos inseguros. Valida además la longitud y el formato de las claves VAPID antes de habilitar push."
-      },
-      {
-        "titulo": "Evitar perder escrituras concurrentes en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA por separado de la escritura y no controla conflictos 409/422, así que dos actualizaciones simultáneas del mismo archivo pueden sobrescribirse o fallar. La caché de lectura tampoco evita que una instancia use datos desactualizados mientras otra instancia modifica el repositorio.",
-        "como": "Serializa las escrituras por ruta y, ante un conflicto, vuelve a leer el SHA y aplica una política explícita de reintento o rechazo. Para datos de usuarios y sesiones, considera una base de datos transaccional en lugar de GitHub como almacén concurrente."
-      },
-      {
-        "titulo": "Corregir la gestión de errores de procesos",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El manejador de uncaughtException solo registra el error y deja el proceso activo, aunque su estado puede ser inconsistente. Los errores de fetch y de las rutas asíncronas también necesitan una respuesta controlada para evitar rechazos no gestionados o solicitudes colgadas.",
-        "como": "Ante una excepción no capturada, registra el error y termina el proceso para que el supervisor pueda reiniciarlo; usa cierre ordenado para liberar recursos. Centraliza el manejo de errores de Express y comprueba explícitamente estados HTTP, tiempos de espera y errores de red en las llamadas a GitHub."
-      },
-      {
-        "titulo": "Endurecer la autenticación y el almacenamiento de contraseñas",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Los tokens duran 30 días y no incluyen revocación, mientras que el verificador no valida de forma estricta el formato del token ni el tipo de payload. scryptSync es síncrono y puede bloquear el event loop durante registros e inicios de sesión.",
-        "como": "Usa scrypt asíncrono con parámetros y formato versionados, limita la longitud de las entradas y valida estrictamente la estructura y expiración del token. Reduce la duración de los tokens y añade revocación mediante rotación de secretos o sesiones almacenadas en servidor."
-      },
-      {
-        "titulo": "Completar y verificar la configuración del middleware y del frontend",
-        "categoria": "feature",
-        "prioridad": "media",
-        "descripcion": "El fragmento termina dentro de la configuración de Helmet, por lo que no se puede verificar que CORS, el límite general, el parser JSON y los limitadores específicos se apliquen correctamente a las rutas. El resumen del frontend indica que no hay fetch ni listeners, lo que sugiere que la interfaz no está conectada a una API interactiva.",
-        "como": "Revisa el orden de los middleware y aplica CORS con una lista explícita de orígenes, límites de tamaño para el cuerpo y limitadores en las rutas sensibles. Añade llamadas a la API y manejadores de eventos en la interfaz, con estados visibles de carga, error y confirmación."
-      }
-    ],
-    "fecha": "2026-12-08T13:57:30.275Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 9277,
     "fuente": "ia"
   }
 ]
