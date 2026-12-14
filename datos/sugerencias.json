@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Completar y revisar el middleware y las rutas",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "El fragmento termina dentro de la configuración de Helmet, por lo que no permite verificar la sintaxis restante, el orden de los middleware ni las rutas. Además, el frontend descrito no contiene llamadas `fetch` ni manejadores de eventos, así que no queda claro cómo se comunica con el backend.",
+        "como": "Revisa el archivo completo y valida su arranque con una prueba automatizada que importe la aplicación y compruebe sus rutas principales. Implementa y prueba el flujo de comunicación del frontend, o documenta si la página es deliberadamente estática."
+      },
+      {
+        "titulo": "Eliminar las claves criptográficas de respaldo",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Si `ANIA_SECRET` falta, se deriva una clave predecible a partir de la cadena `fallback`, que podría permitir descifrar los datos cifrados. `TOKEN_SECRET || 'x'` también hace posible firmar tokens con una clave conocida cuando falta la variable.",
+        "como": "Rechaza el arranque en todos los modos si faltan secretos criptográficos y genera claves aleatorias robustas para cada entorno. Al rotar una clave de cifrado, planifica la migración de los datos existentes para evitar que queden ilegibles."
+      },
+      {
+        "titulo": "Limitar el tamaño y validar las entradas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El fragmento no muestra límites para el cuerpo de las solicitudes ni validación de los datos recibidos; entradas enormes o malformadas podrían consumir recursos o provocar errores. `hashPass` usa `scryptSync`, que bloquea el event loop durante el cálculo y puede afectar a todos los usuarios bajo carga.",
+        "como": "Configura límites explícitos en los parsers JSON y valida cada campo con esquemas que definan tipos, longitudes y formatos. Sustituye `scryptSync` por `crypto.scrypt` asíncrono y limita la concurrencia de operaciones de autenticación."
+      },
+      {
+        "titulo": "Evitar escrituras concurrentes y actualizaciones perdidas en GitHub",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "`ghWrite` obtiene el SHA y luego escribe en dos solicitudes separadas, mientras que la caché y las operaciones de lectura-modificación-escritura pueden quedar desactualizadas. Dos peticiones simultáneas sobre el mismo archivo pueden sobrescribirse o fallar por conflicto, especialmente al guardar usuarios, memorias o el registro de administración.",
+        "como": "Serializa las escrituras por archivo y maneja explícitamente los conflictos de GitHub, releyendo el SHA y aplicando una política de reintento segura. Para persistencia con escrituras frecuentes o concurrentes, usa una base de datos transaccional en vez de guardar el estado mutable en commits."
+      },
+      {
+        "titulo": "Endurecer el manejo de errores y la autenticación",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "El manejador global de `uncaughtException` solo registra el error y deja el proceso activo aunque su estado pueda ser inconsistente. Los tokens no validan explícitamente la forma del payload y su comparación puede fallar con longitudes distintas; además, `trust proxy: 1` debe coincidir con la topología real para que los límites por IP sean fiables.",
+        "como": "Ante excepciones no recuperables, registra el error y termina el proceso para que el gestor de despliegue lo reinicie; centraliza también los errores de las rutas. Valida estructura, expiración y firma del token con una biblioteca JWT mantenida, y configura `trust proxy` según los proxies efectivamente controlados."
+      }
+    ],
+    "fecha": "2026-12-14T18:35:06.898Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 11156,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar la revisión del middleware y las rutas",
         "categoria": "bug",
         "prioridad": "alta",
@@ -192,53 +239,6 @@
       "package.json"
     ],
     "duracionMs": 11687,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar la revisión del servidor y del frontend",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El código compartido termina a mitad de la configuración de Helmet y no incluye rutas ni el resto del middleware, así que no permite comprobar la seguridad ni el comportamiento de la aplicación completa. La descripción del frontend también indica que no contiene llamadas fetch ni listeners, lo que podría impedir su interactividad si no usa otro mecanismo.",
-        "como": "Comparte el archivo completo y verifica que las funciones de la interfaz estén definidas y conectadas a eventos. Añade pruebas de integración para las rutas y los flujos principales del frontend."
-      },
-      {
-        "titulo": "Validar secretos y configuración al iniciar",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET falta, el cifrado usa una clave derivada del valor predecible «fallback», exponiendo los datos cifrados a quien conozca el código. Además, TOKEN_SECRET puede caer en el valor fijo «x» y el modo local no valida estos secretos.",
-        "como": "Falla el inicio en cualquier modo cuando falten secretos criptográficos y elimina los valores por defecto inseguros. Genera claves aleatorias fuera del proceso, guárdalas en variables de entorno y documenta cómo rotarlas."
-      },
-      {
-        "titulo": "Endurecer la verificación de tokens",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken compara buffers con longitudes potencialmente distintas mediante timingSafeEqual, lo que puede lanzar una excepción y convertir tokens malformados en errores silenciosos. El token tampoco valida estructura, algoritmo o campos de identidad antes de aceptarlo.",
-        "como": "Comprueba primero que el token tenga exactamente dos partes y que la firma tenga la longitud esperada; luego compara buffers de tamaño fijo. Valida explícitamente exp, id y rol, y considera usar una biblioteca JWT mantenida con expiración y rotación de claves."
-      },
-      {
-        "titulo": "Evitar pérdidas de datos en escrituras concurrentes",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA y luego reemplaza el archivo en GitHub, pero dos escrituras simultáneas pueden partir del mismo SHA y una fallará o sobrescribirá cambios recientes. La caché local de proceso tampoco evita condiciones de carrera ni coordina varias instancias del servidor.",
-        "como": "Serializa las operaciones de lectura-modificación-escritura por archivo y maneja respuestas de conflicto con relectura y reintento limitado. Para producción, usa una base de datos transaccional en lugar de GitHub como almacén mutable de usuarios y sesiones."
-      },
-      {
-        "titulo": "Limitar el tamaño y endurecer el procesamiento de solicitudes",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "El fragmento no muestra límites para cuerpos JSON ni configuración completa de CORS; cuerpos grandes pueden consumir memoria y una política permisiva de orígenes puede facilitar solicitudes no deseadas. trust proxy: 1 también debe corresponder exactamente a la topología del proxy para que los limitadores usen IP fiables.",
-        "como": "Configura express.json con un límite pequeño y explícito, y define una lista de orígenes permitidos para CORS. Ajusta trust proxy al número o rango real de proxies y verifica que los limitadores identifiquen correctamente a cada cliente."
-      }
-    ],
-    "fecha": "2026-12-09T15:58:14.618Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 9931,
     "fuente": "ia"
   }
 ]
