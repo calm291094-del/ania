@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Rate limiting en login",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
+        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
+      },
+      {
+        "titulo": "Validación de email",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
+        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
+      },
+      {
+        "titulo": "HTTPS forzado en cookies",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
+        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
+      },
+      {
+        "titulo": "Compresión gzip",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
+        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
+      },
+      {
+        "titulo": "Exportar memoria del usuario",
+        "categoria": "feature",
+        "prioridad": "baja",
+        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
+        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
+      }
+    ],
+    "fecha": "2026-12-15T22:40:21.081Z",
+    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 2717,
+    "fuente": "fallback"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Completar y revisar el middleware y las rutas",
         "categoria": "bug",
         "prioridad": "alta",
@@ -192,53 +239,6 @@
       "package.json"
     ],
     "duracionMs": 13402,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Completar la auditoría del middleware y las rutas",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "El fragmento termina a mitad de la configuración de Helmet, así que no permite verificar CORS, el análisis del cuerpo, los limitadores ni la autorización de las rutas. El HTML también declara 29 scripts, pero ninguno usa funciones, fetch ni listeners, lo que sugiere que la interfaz podría no ejecutar sus acciones.",
-        "como": "Revisar el archivo completo y comprobar que cada endpoint sensible aplica autenticación, validación y límites adecuados. Probar registro, inicio de sesión y funciones del frontend con pruebas automatizadas y errores visibles."
-      },
-      {
-        "titulo": "Eliminar los secretos y valores criptográficos de respaldo",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "La clave AES se deriva de la cadena predecible «fallback» cuando ANIA_SECRET no está configurada, y los tokens usan «x» si falta ANIA_TOKEN_SECRET. En modo local estas rutas pueden habilitar cifrado y sesiones con secretos conocidos, mientras que la advertencia no impide arrancar.",
-        "como": "Validar al inicio que ambos secretos existan y tengan entropía suficiente, también en modo local, y abortar el arranque si faltan. Rotar las claves comprometidas y usar un gestor de secretos para la configuración de despliegue."
-      },
-      {
-        "titulo": "Endurecer la validación de tokens y contraseñas",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken no valida la estructura ni el tipo de los campos antes de comparar firmas, y timingSafeEqual lanza una excepción si las longitudes difieren, aunque el catch la convierte en rechazo. Las contraseñas se procesan con scryptSync, que bloquea el event loop, y checkPass no verifica explícitamente el formato o tamaño del hash almacenado.",
-        "como": "Validar formato, longitud, expiración y campos del token antes de usarlo, y comparar firmas de longitud fija. Usar scrypt asíncrono con parámetros configurables, validar hashes almacenados y limitar el costo computacional de autenticaciones."
-      },
-      {
-        "titulo": "Evitar pérdidas y conflictos en la persistencia de GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite vuelve a consultar el SHA antes de cada escritura, pero no serializa operaciones concurrentes ni recupera conflictos 409, por lo que escrituras simultáneas pueden sobrescribirse o fallar. Además, ghRead cachea un 404 como null, pero GHCache.get también devuelve null para una entrada ausente, así que ese resultado nunca se distingue de un cache miss.",
-        "como": "Implementar una cola o bloqueo por archivo y manejar explícitamente los conflictos de SHA mediante relectura y reintento controlado. Representar los aciertos negativos de caché con un valor centinela y aplicar invalidación y expiración verificables."
-      },
-      {
-        "titulo": "Configurar límites operativos y manejo seguro de errores",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "El listener de uncaughtException solo registra el error y deja el proceso activo en un estado potencialmente inconsistente, mientras que las llamadas a GitHub carecen de timeout y reintentos controlados. La caché de GitHub tampoco tiene límite de tamaño, lo que puede retener entradas indefinidamente si hay muchas rutas distintas dentro del TTL.",
-        "como": "Tras un uncaughtException, registrar el error y cerrar el servidor de forma ordenada para que el supervisor reinicie el proceso; centralizar también el manejo de errores de Express. Añadir timeout y reintentos con backoff a las llamadas externas y limitar la caché mediante tamaño máximo o una política LRU."
-      }
-    ],
-    "fecha": "2026-12-10T17:45:05.721Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 11687,
     "fuente": "ia"
   }
 ]
