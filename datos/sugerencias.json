@@ -37,6 +37,53 @@
         "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
       }
     ],
+    "fecha": "2026-12-16T13:58:21.313Z",
+    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 2221,
+    "fuente": "fallback"
+  },
+  {
+    "mejoras": [
+      {
+        "titulo": "Rate limiting en login",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
+        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
+      },
+      {
+        "titulo": "Validación de email",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
+        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
+      },
+      {
+        "titulo": "HTTPS forzado en cookies",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
+        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
+      },
+      {
+        "titulo": "Compresión gzip",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
+        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
+      },
+      {
+        "titulo": "Exportar memoria del usuario",
+        "categoria": "feature",
+        "prioridad": "baja",
+        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
+        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
+      }
+    ],
     "fecha": "2026-12-15T22:40:21.081Z",
     "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
     "archivosAnalizados": [
@@ -192,53 +239,6 @@
       "package.json"
     ],
     "duracionMs": 11966,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Evitar una clave de cifrado de respaldo predecible",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Si ANIA_SECRET falta en modo local, KEY se deriva del texto público \"fallback\", por lo que los datos cifrados no quedan protegidos frente a quien conozca el código. La advertencia no evita que el servidor arranque ni que persista información sensible con esa clave.",
-        "como": "Valida ANIA_SECRET al iniciar y detén el proceso si no está definida, tanto en modo local como en nube. Deriva claves con una función adecuada como scrypt o HKDF y define un procedimiento de rotación que permita descifrar los datos existentes."
-      },
-      {
-        "titulo": "Validar tokens y endurecer su firma",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "verifyToken compara firmas con timingSafeEqual sin comprobar que tengan la misma longitud, lo que puede lanzar una excepción que queda ocultada por el catch. Además, no valida la forma ni los tipos de los campos del payload y usa una clave de respaldo débil si TOKEN_SECRET no está configurado.",
-        "como": "Comprueba formato y longitud antes de comparar firmas, y valida explícitamente exp, id y rol después de decodificar el payload. En producción, exige TOKEN_SECRET y considera una biblioteca JWT mantenida para gestionar expiración y validación de claims."
-      },
-      {
-        "titulo": "Corregir la confianza en el proxy",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "trust proxy está fijado a 1, lo que solo es seguro si la topología garantiza exactamente un proxy de confianza y bloquea el acceso directo al servidor. Si esa suposición no se cumple, un cliente puede falsificar la IP que Express usa para los límites de solicitudes.",
-        "como": "Configura trust proxy según los proxies reales de despliegue, mediante una IP, subred o función de confianza específica. Verifica que el servidor no sea accesible directamente desde Internet y prueba que X-Forwarded-For no permita eludir los limitadores."
-      },
-      {
-        "titulo": "Evitar escrituras concurrentes perdidas en GitHub",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "ghWrite obtiene el SHA actual y luego actualiza el archivo, pero dos escrituras simultáneas pueden partir del mismo SHA y provocar conflictos o sobrescrituras de datos recientes. Esto afecta especialmente a usuarios, memorias y registros compartidos en un backend con varias instancias.",
-        "como": "Serializa las escrituras por ruta y, ante un conflicto 409, vuelve a leer el archivo y reintenta aplicando la modificación sobre la versión más reciente. Para datos transaccionales o de alta frecuencia, sustituye GitHub Contents API por una base de datos con operaciones atómicas."
-      },
-      {
-        "titulo": "Hacer persistente y distribuido el rate limiting",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los limitadores predeterminados guardan contadores en memoria, así que se reinician al reiniciar el proceso y no coordinan límites entre varias instancias. En despliegues escalados, un atacante puede repartir solicitudes entre instancias y superar con facilidad los límites configurados.",
-        "como": "Configura un almacén compartido compatible, como Redis, para los limitadores de inicio de sesión y registro. Mantén límites específicos por cuenta además de los límites por IP y supervisa las respuestas 429 para ajustar umbrales."
-      }
-    ],
-    "fecha": "2026-12-11T19:01:59.628Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 13402,
     "fuente": "ia"
   }
 ]
