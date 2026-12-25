@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Implementar límites de tasa por IP con fallback a headers",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Los rate limiters actuales solo aplican headers estándar pero no bloquean activamente las solicitudes excesivas. Agregar middlewares de bloqueo real mejora la protección contra ataques DDoS y brute force.",
+        "como": "Crear un middleware de rate-limit personalizado que retorne 429 cuando se exceda el límite, y configurar los limiters existentes con la opción skipSuccessfulRequests: false para contar todas las peticiones."
+      },
+      {
+        "titulo": "Refactorizar manejo de errores en operaciones GitHub",
+        "categoria": "rendimiento",
+        "prioridad": "alta",
+        "descripcion": "Las funciones ghRead y ghWrite lanzan errores no controlados que pueden derribar el servidor. Implementar try/catch con reintentos y fallback a modo local evita caídas inesperadas.",
+        "como": "Añadir reintentos exponenciales (máx. 3 intentos) para transitorios 502/503, y envolver las llamadas en bloques try/catch que fallen gracia a modo local si GitHub API falla."
+      },
+      {
+        "titulo": "Añadir validación de entrada en rutas de admin",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Actualmente no hay validación de payloads en endpoints de administración, lo que permite inyección de datos malformados o ataques de tipo JSON bomb. Validación con schema (como Joi o Zod) previene esto.",
+        "como": "Implementar middleware de validación que verifique tipos de datos esperados antes de procesar acciones de admin, rechazando solicitudes con estructura inválida antes de tocar la persistencia."
+      },
+      {
+        "titulo": "Optimizar caché GitHub con invalidación por TTL y tags",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "El caché actual usa un TTL fijo de 30s pero no considera la frecuencia de acceso. Implementar un LRU (Least Recently Used) o invalidación basada en cambios SHA reduce requests innecesarias a la API.",
+        "como": "Reemplazar el Map simple por una estructura LRU que evicte las claves menos usadas, y invalidar caché únicamente cuando el SHA remoto cambia, no en cada escritura."
+      },
+      {
+        "titulo": "Separar configuración de secrets en archivo .env.example",
+        "categoria": "ux",
+        "prioridad": "alta",
+        "descripcion": "El código hardcodea nombres de variables y mensajes de error genéricos. Un archivo de ejemplo clarifica qué secrets son obligatorios y reduce tiempo de onboarding para nuevos despliegues.",
+        "como": "Crear un .env.example que liste ANIA_SECRET, TOKEN_SECRET, GITHUB_TOKEN, VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY con descripciones breves, y actualizar los mensajes de error para nombrar la variable faltante."
+      }
+    ],
+    "fecha": "2026-12-25T09:54:57.202Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 7428,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validación de variables de entorno en modo nube",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 2818,
-    "fuente": "fallback"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Rate limiting en login",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
-        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
-      },
-      {
-        "titulo": "Validación de email",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
-        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
-      },
-      {
-        "titulo": "HTTPS forzado en cookies",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
-        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
-      },
-      {
-        "titulo": "Compresión gzip",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
-        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
-      },
-      {
-        "titulo": "Exportar memoria del usuario",
-        "categoria": "feature",
-        "prioridad": "baja",
-        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
-        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
-      }
-    ],
-    "fecha": "2026-12-20T09:00:43.563Z",
-    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 2745,
     "fuente": "fallback"
   }
 ]
