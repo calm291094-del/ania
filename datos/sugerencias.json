@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación de entrada de usuario",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Añadir validación de esquema (ej. Zod o Joi) en todas las rutas que reciben payloads del cliente para prevenir inyecciones y datos malformados.",
+        "como": "Implementar middlewares de validación antes de procesar datos en routes/ y devolver errores 400 estructurados en lugar de fallos silenciosos."
+      },
+      {
+        "titulo": "Manejo centralizado de errores",
+        "categoria": "ux",
+        "prioridad": "alta",
+        "descripcion": "Crear un middleware global que capture errores asíncronos y los devuelva con formato JSON consistente, evitando que el servidor colapse con traces visibles en producción.",
+        "como": "Usar app.use((err, req, res, next) => { res.status(500).json({error: 'error interno'}); }) y quitar try/catch repetitivos en controladores."
+      },
+      {
+        "titulo": "Optimización de caché GitHub API",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "El caché actual tiene TTL de 30s pero no invalida tras escrituras concurrentes; mejorar con clave por SHA y refresco inmediato tras ghWrite.",
+        "como": "Modificar GHCache.invalidate para que acepte el SHA devuelto por GitHub y actualice el mapa inmediatamente, reduciendo latencia en lecturas siguientes."
+      },
+      {
+        "titulo": "Configuración segura de Helmet y CORS",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Helmet viene con configuraciones que pueden romper funcionalidades en entornos de desarrollo; ajustar políticas a valores estrictos pero compatibles con el frontend.",
+        "como": "Activar contentSecurityPolicy con directivas 'self' y ajustar CORS origin a lista blanca específica en lugar de usar el wildcard por defecto."
+      },
+      {
+        "titulo": "Estandarización de respuestas API",
+        "categoria": "ux",
+        "prioridad": "baja",
+        "descripcion": "Las respuestas actuales mezclan éxito y error en estructuras distintas; implementar un formato unificado { data, error, meta } para facilitar el consumo en el frontend.",
+        "como": "Crear helper res.success(data) y res.error(msg, code) que se usen en todas las rutas, eliminando res.json({error:...}) suelto."
+      }
+    ],
+    "fecha": "2026-12-26T09:27:27.901Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 5033,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Implementar límites de tasa por IP con fallback a headers",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 2058,
-    "fuente": "fallback"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Rate limiting en login",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
-        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
-      },
-      {
-        "titulo": "Validación de email",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
-        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
-      },
-      {
-        "titulo": "HTTPS forzado en cookies",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
-        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
-      },
-      {
-        "titulo": "Compresión gzip",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
-        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
-      },
-      {
-        "titulo": "Exportar memoria del usuario",
-        "categoria": "feature",
-        "prioridad": "baja",
-        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
-        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
-      }
-    ],
-    "fecha": "2026-12-21T10:07:14.253Z",
-    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 2818,
     "fuente": "fallback"
   }
 ]
