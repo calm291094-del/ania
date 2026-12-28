@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación de variables críticas en modo nube",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Falta validación de TOKEN_SECRET y GITHUB_TOKEN antes de iniciar el servidor, lo que puede causar fallos silenciosos.",
+        "como": "Añadir verificación temprana que detenga el proceso si faltan credenciales obligatorias y mostrar mensaje claro con comando de generación."
+      },
+      {
+        "titulo": "Protección contra path traversal en rutas de archivos",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Las rutas de persistencia ('datos/...') se concatenan directamente sin sanitizar, permitiendo accesos no autorizados fuera del directorio.",
+        "como": "Implementar validación estricta que verifique que la ruta resuelva dentro de ./datos/ y rechace '..' o rutas absolutas."
+      },
+      {
+        "titulo": "Límites de tasa diferenciados por endpoint",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "El rate limiter general (300 req/15min) es demasiado permisivo para endpoints sensibles como login o registro, exponiendo el servicio a abuso.",
+        "como": "Aplicar los limitadores específicos (login, register, password) en sus respectivos routes en lugar del middleware global."
+      },
+      {
+        "titulo": "Headers de seguridad CSP y CORS configurados",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Helmet se inicializa con configuraciones que desactivan CSP y CORS, dejando la aplicación expuesta a inyecciones y origen cruzado no restringido.",
+        "como": "Configurar helmet con políticas CSP robustas y ajustar CORS con origin whitelist en lugar de permitir todos los orígenes."
+      },
+      {
+        "titulo": "Manejo de errores estructurado en routes",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "Las operaciones async de GitHub/ persistencia lanzan errores no capturados que rompen la respuesta HTTP en lugar de devolver JSON de error coherente.",
+        "como": "Envolver handlers en try/catch y devolver siempre { error: 'mensaje' } con código de estado apropiado (500/404/401)."
+      }
+    ],
+    "fecha": "2026-12-28T10:53:01.061Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 7237,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Rate limiting en login",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 11199,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validación de entrada y sanitización de rutas",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Falta validación de parámetros en rutas públicas. Los nombres de archivo y rutas provenientes de GitHub deben validarse para prevenir path traversal y inyección de contenido malicioso.",
-        "como": "Implementar validación estricta de rutas con express-validator y usar path.resolve para normalizar rutas antes de acceder al sistema de archivos o GitHub API."
-      },
-      {
-        "titulo": "Rotación y expiración de tokens JWT",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Los tokens se generan con expiración de 30 días pero no hay mecanismo de revocación o refresco. Si un token se filtra, permanece válido hasta su fecha de expiración.",
-        "como": "Implementar refresh tokens con corta duración (15 min) y blacklist de tokens revocados, además de añadir un endpoint de logout para invalidar sesiones activas."
-      },
-      {
-        "titulo": "Manejo de errores estructurado y logging consistente",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Los handlers de error global capturan excepciones pero responden con formatos inconsistentes (a veces JSON, a veces 500 genérico). No se diferencian errores de cliente vs servidor.",
-        "como": "Crear middleware de error centralizado que estandarice respuestas JSON con códigos de estado apropiados, mensajes de usuario amigables y logs estructurados con contexto (request ID, usuario, ruta)."
-      },
-      {
-        "titulo": "Cache control y compresión de respuestas",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "No se configuran cabeceras de cache control para recursos estáticos ni se habilita compresión gzip/brotli. Esto aumenta el ancho de banda y reduce el rendimiento en peticiones repetidas.",
-        "como": "Añadir middleware compression y configurar cabeceras Cache-Control en rutas estáticas. Establecer políticas de caché apropiadas (max-age para assets inmutables, no-cache para datos dinámicos)."
-      },
-      {
-        "titulo": "Configuración de CORS más restrictiva",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Se usa cors() sin configurar origins permitidos, lo que por defecto permite todas las origenes. En producción esto expone la API a solicitudes cruzadas no autorizadas.",
-        "como": "Configurar cors con origin explícito (o lista de origins), methods limitados y credentials solo cuando sea necesario. Validar el origen en cada petición crítica en lugar de confiar solo en el header."
-      }
-    ],
-    "fecha": "2026-12-23T09:36:18.857Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 6796,
     "fuente": "ia"
   }
 ]
