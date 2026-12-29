@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación de entrada y sanitización de rutas",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El código lee/escribe archivos en GitHub sin validar ni sanitizar rutas, permitiendo traversal (../) o inyección de contenido malicioso. Se debe validar que las rutas no contengan caracteres peligrosos y normalizar los paths antes de usarlos en llamadas a la API.",
+        "como": "Implementar una función de validación que rechace rutas con '..' o caracteres no alfanuméricos, y usar path.normalize() para prevenir traversal de directorios antes de construir las URLs de la API de GitHub."
+      },
+      {
+        "titulo": "Gestión robusta de errores en operaciones GitHub",
+        "categoria": "rendimiento",
+        "prioridad": "alta",
+        "descripcion": "Las funciones ghRead y ghWrite lanzan errores no controlados que pueden derribar el servidor si la API de GitHub falla, devuelve 404 o hay problemas de red. No hay fallback ni reintentos, dejando el servicio inestable ante fallos externos.",
+        "como": "Añadir bloques try/catch completos con manejo de códigos de estado específicos (404, 403, 500) y lógica de reintentos exponenciales, devolviendo valores por defecto o respuestas estructuradas en lugar de lanzar excepciones no manejadas."
+      },
+      {
+        "titulo": "Protección de secretos y gestión de configuración",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "La clave de cifrado se deriva de ANIA_SECRET con un hash SHA256 simple y un 'fallback' duro. Si la variable no está definida, se usa una clave débil. Además, TOKEN_SECRET tiene un default 'x' idéntico en todos los despliegues, lo que facilita ataques de fuerza bruta.",
+        "como": "Requerir que ANIA_SECRET y TOKEN_SECRET sean obligatorios en producción (sin valores por defecto), y usar un gestor de secretos (Vault/Secrets Manager) o generar claves únicas por despliegue con suficiente entropía (minimum 256 bits)."
+      },
+      {
+        "titulo": "Optimización de caché y rate limiting por usuario",
+        "categoria": "feature",
+        "prioridad": "media",
+        "descripcion": "El caché GHCache tiene un TTL fijo de 30s y no considera la carga del usuario. El rate limiter general (300 req/15min) es demasiado permisivo para operaciones de escritura y no distingue entre endpoints críticos (login, admin) y lecturas ligeras, pudiendo colapsar la base de datos bajo carga.",
+        "como": "Implementar rate limiting diferenciados por endpoint y usuario (usando el ID de usuario en la clave del limiter), y ajustar el TTL del caché dinámicamente basándose en la frecuencia de acceso a los recursos más calientes."
+      },
+      {
+        "titulo": "Logging estructurado y monitoreo de salud",
+        "categoria": "ux",
+        "prioridad": "baja",
+        "descripcion": "Los handlers de rejection/uncaughtOnly usan console.error con formato personalizado, pero no estructuran los datos para herramientas de monitoreo (Sentry, Datadog). No hay health checks, métricas de éxito/fallo por endpoint ni identificación de requests para tracing distribuido.",
+        "como": "Integrar un logger estructurado (pino/winston) con metadata de request ID, usuario y endpoint; agregar un endpoint /health que verifique conectividad GitHub y persistencia, y enviar métricas clave a un servicio de monitoreo para detectar degradación temprana."
+      }
+    ],
+    "fecha": "2026-12-29T10:27:39.093Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 6164,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validación de variables críticas en modo nube",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 7428,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validación de variables de entorno en modo nube",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "El código lanza un error fatale si faltan variables críticas (ANIA_SECRET, TOKEN_SECRET, GITHUB_TOKEN) en modo nube, pero el warning previo sobre ANIA_SECRET se muestra igual, permitiendo que el servidor inicie en un estado inconsistente. Se recomienda centralizar la validación al inicio para evitar ejecuciones parciales.",
-        "como": "Mover la validación de variables obligatorias al bloque de configuración inicial, antes de cualquier otra configuración, y detener el proceso inmediatamente si faltan, eliminando el warning redundante."
-      },
-      {
-        "titulo": "Protección contra path traversal en rutas GitHub",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Las funciones ghRead y ghWrite construyen la ruta usando el parámetro 'p' directamente en la URL sin sanitizarla, lo que permite ataques de path traversal (ej. ../.git/config) para acceder o modificar archivos fuera del directorio datos/.",
-        "como": "Implementar una validación estricta que verifique que la ruta solicitada comienza con 'datos/' y no contiene '..' ni rutas absolutas, devolviendo un error 400 si la validación falla."
-      },
-      {
-        "titulo": "Rotación y expiración de tokens simplificada",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los tokens se generan con un hardcode de 30 días de expiración y no hay mecanismo de revocación o rotación, lo que representa un riesgo si un token es comprometido. Además, la verificación de expiración se realiza después de la firma, lo que podría permitir uso de tokens caducados en ventanas de relojo.",
-        "como": "Reducir el tiempo de expiración a 7 días e implementar una lista negra en memoria para tokens revocados, verificando esta lista antes de validar la firma criptográfica."
-      },
-      {
-        "titulo": "Middleware de logging estructurado y correlación de requests",
-        "categoria": "ux",
-        "prioridad": "media",
-        "descripcion": "No existe un middleware de logging que capture el ID de request, el usuario autenticado y el tiempo de respuesta en un solo formato, dificultando la depuración y el monitoreo de rendimiento en producción.",
-        "como": "Crear un middleware que genere un requestId único por conexión, loguee método, URL, usuario y duración en formato JSON estructurado, y lo agregue a los headers de respuesta para debugging cliente-servidor."
-      },
-      {
-        "titulo": "Optimización de caché con invalidación por TTL y tags",
-        "categoria": "rendimiento",
-        "prioridad": "alta",
-        "descripcion": "El GHCache actual solo usa un TTL global de 30 segundos y no considera el campo 'sha' de GitHub para invalidaciones inteligentes. Si un archivo se actualiza pero el SHA no cambia entre requests (race condition), el caché Sirve datos obsoletos indefinidamente hasta que expira el TTL.",
-        "como": "Incluir el SHA del archivo en la key del caché y actualizarla automáticamente después de cada escritura ghWrite, además de reducir el TTL a 60 segundos para mayor frescura de datos."
-      }
-    ],
-    "fecha": "2026-12-24T09:52:27.646Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 11199,
     "fuente": "ia"
   }
 ]
