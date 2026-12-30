@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación estricta de variables de entorno en modo nube",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El código lanza error si faltan variables obligatorias, pero no valida si las claves de cifrado son vacías o nulas, lo que podría causar fallos silenciosos. Falta un check previo antes de iniciar el servidor.",
+        "como": "Añadir validación al inicio que verifique que ANIA_SECRET, TOKEN_SECRET y GITHUB_TOKEN tengan longitud mínima > 0 antes de cualquier operación de persistencia."
+      },
+      {
+        "titulo": "Protección contra path traversal en rutas de archivos",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Las funciones ghRead y ghWrite concatenan directamente el parámetro 'p' en la URL de la API de GitHub. Un atacante podría inyectar '../' para leer o escribir archivos fuera del directorio datos/, como config.env o credenciales del sistema.",
+        "como": "Implementar una whitelist de rutas permitidas y validar que la ruta no contenga caracteres de escape como '../' o caracteres absolutos antes de la petición a la API."
+      },
+      {
+        "titulo": "Manejo de errores granular en operaciones GitHub",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "Las funciones ghRead y ghWrite lanzan errores genéricos con el código de estado HTTP, lo que satura los logs con trazas innecesarias y dificulta la diferenciación entre errores de red, rate limiting o conflictos de concurrencia.",
+        "como": "Diferenciar errores 404 (recurso no existe, crear), 403 (permisos insuficientes) y 429 (rate limit), retornando respuestas estructuradas en lugar de lanzar excepciones no controladas."
+      },
+      {
+        "titulo": "Renovación proactiva de caché ante cambios remotos",
+        "categoria": "feature",
+        "prioridad": "media",
+        "descripcion": "El GHCache usa un TTL fijo de 30 segundos y nunca invalida automáticamente cuando otra instancia del servicio o un proceso externo modifica los archivos en GitHub, lo que causa lecturas stale y datos desactualizados.",
+        "como": "Implementar un sistema de invalidación basada en 'sha' comparando el SHA retornado por la API con el almacenado en caché; si difieren, forzar una refrescación inmediata en lugar de esperar el TTL."
+      },
+      {
+        "titulo": "Rate limiting diferenciado por tipo de operación",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Actualmente hay 4 rate limiters distintos (login, register, password, general) pero el general de 300 req/15min es demasiado permisivo y no distingue entre operaciones de lectura (seguras) y escritura (costosas/que modifican estado).",
+        "como": "Reducir el límite del general a 60 req/15min e implementar un rate limiter específico para operaciones de escritura (ghWrite) separado del de lectura, con backoff exponencial en caso de bloqueo."
+      }
+    ],
+    "fecha": "2026-12-30T10:20:14.564Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 14134,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validación de entrada y sanitización de rutas",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 5033,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Implementar límites de tasa por IP con fallback a headers",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Los rate limiters actuales solo aplican headers estándar pero no bloquean activamente las solicitudes excesivas. Agregar middlewares de bloqueo real mejora la protección contra ataques DDoS y brute force.",
-        "como": "Crear un middleware de rate-limit personalizado que retorne 429 cuando se exceda el límite, y configurar los limiters existentes con la opción skipSuccessfulRequests: false para contar todas las peticiones."
-      },
-      {
-        "titulo": "Refactorizar manejo de errores en operaciones GitHub",
-        "categoria": "rendimiento",
-        "prioridad": "alta",
-        "descripcion": "Las funciones ghRead y ghWrite lanzan errores no controlados que pueden derribar el servidor. Implementar try/catch con reintentos y fallback a modo local evita caídas inesperadas.",
-        "como": "Añadir reintentos exponenciales (máx. 3 intentos) para transitorios 502/503, y envolver las llamadas en bloques try/catch que fallen gracia a modo local si GitHub API falla."
-      },
-      {
-        "titulo": "Añadir validación de entrada en rutas de admin",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Actualmente no hay validación de payloads en endpoints de administración, lo que permite inyección de datos malformados o ataques de tipo JSON bomb. Validación con schema (como Joi o Zod) previene esto.",
-        "como": "Implementar middleware de validación que verifique tipos de datos esperados antes de procesar acciones de admin, rechazando solicitudes con estructura inválida antes de tocar la persistencia."
-      },
-      {
-        "titulo": "Optimizar caché GitHub con invalidación por TTL y tags",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "El caché actual usa un TTL fijo de 30s pero no considera la frecuencia de acceso. Implementar un LRU (Least Recently Used) o invalidación basada en cambios SHA reduce requests innecesarias a la API.",
-        "como": "Reemplazar el Map simple por una estructura LRU que evicte las claves menos usadas, y invalidar caché únicamente cuando el SHA remoto cambia, no en cada escritura."
-      },
-      {
-        "titulo": "Separar configuración de secrets en archivo .env.example",
-        "categoria": "ux",
-        "prioridad": "alta",
-        "descripcion": "El código hardcodea nombres de variables y mensajes de error genéricos. Un archivo de ejemplo clarifica qué secrets son obligatorios y reduce tiempo de onboarding para nuevos despliegues.",
-        "como": "Crear un .env.example que liste ANIA_SECRET, TOKEN_SECRET, GITHUB_TOKEN, VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY con descripciones breves, y actualizar los mensajes de error para nombrar la variable faltante."
-      }
-    ],
-    "fecha": "2026-12-25T09:54:57.202Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 7428,
     "fuente": "ia"
   }
 ]
