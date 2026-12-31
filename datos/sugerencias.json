@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación de entrada en endpoints críticos",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Falta validación de payloads en rutas de usuarios y memorias, exponiendo la app a inyecciones. Se recomienda usar express-validator o schema validation antes de procesar datos.",
+        "como": "Añadir middlewares de validación en rutas POST/PUT; devolver 400 con detalles claros si falla el esquema."
+      },
+      {
+        "titulo": "Manejo de errores no centralizado",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "Los errores se lanzan de forma dispersa (some throw new Error) sin un handler global, lo que devuelve respuestas inconsistentes y posibles crashes silenciosos.",
+        "como": "Crear un middleware app.use(errorHandler) que capture errores async, devuelva JSON estandarizado y loggeue el stack trace sin exponer datos sensibles."
+      },
+      {
+        "titulo": "Rotación y expiración de tokens JWT",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Los tokens generados con makeToken usan una expiración fija de 30 días y no tienen mecanismo de revocación o rotación, lo que representa un riesgo si se filtran.",
+        "como": "Implementar refresh tokens con corta duración y tokens de acceso desactivables; agregar un blacklist en Redis o en memoria para tokens revocados."
+      },
+      {
+        "titulo": "Cacheo estratégico de lecturas GitHub",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "La función ghRead no siempre aprovecha el cacheo efectivo; al recibir null por 404, sigue haciendo fetch en cada petición, añadiendo latencia innecesaria en modo nube.",
+        "como": "Mejorar GHCache.get para que retorne un objeto vacío {} o un flag 'miss' en lugar de null, y validar en la capa de lectura antes de llamar a la API externa."
+      },
+      {
+        "titulo": "Configuración segura de Helmet y CORS",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Helmet se inicializa con contentSecurityPolicy: false y crossOriginEmbedderPolicy: false, dejando cabeceras de seguridad críticas desactivadas. CORS usa configuración por defecto sin restricciones de origen.",
+        "como": "Activar contentSecurityPolicy con directivas seguras para el modo local/nube; restringir CORS a dominios específicos en lugar de usar *."
+      }
+    ],
+    "fecha": "2026-12-31T10:13:25.674Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 7836,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validación estricta de variables de entorno en modo nube",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -186,52 +233,5 @@
     ],
     "duracionMs": 1282,
     "fuente": "fallback"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validación de entrada de usuario",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Añadir validación de esquema (ej. Zod o Joi) en todas las rutas que reciben payloads del cliente para prevenir inyecciones y datos malformados.",
-        "como": "Implementar middlewares de validación antes de procesar datos en routes/ y devolver errores 400 estructurados en lugar de fallos silenciosos."
-      },
-      {
-        "titulo": "Manejo centralizado de errores",
-        "categoria": "ux",
-        "prioridad": "alta",
-        "descripcion": "Crear un middleware global que capture errores asíncronos y los devuelva con formato JSON consistente, evitando que el servidor colapse con traces visibles en producción.",
-        "como": "Usar app.use((err, req, res, next) => { res.status(500).json({error: 'error interno'}); }) y quitar try/catch repetitivos en controladores."
-      },
-      {
-        "titulo": "Optimización de caché GitHub API",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "El caché actual tiene TTL de 30s pero no invalida tras escrituras concurrentes; mejorar con clave por SHA y refresco inmediato tras ghWrite.",
-        "como": "Modificar GHCache.invalidate para que acepte el SHA devuelto por GitHub y actualice el mapa inmediatamente, reduciendo latencia en lecturas siguientes."
-      },
-      {
-        "titulo": "Configuración segura de Helmet y CORS",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Helmet viene con configuraciones que pueden romper funcionalidades en entornos de desarrollo; ajustar políticas a valores estrictos pero compatibles con el frontend.",
-        "como": "Activar contentSecurityPolicy con directivas 'self' y ajustar CORS origin a lista blanca específica en lugar de usar el wildcard por defecto."
-      },
-      {
-        "titulo": "Estandarización de respuestas API",
-        "categoria": "ux",
-        "prioridad": "baja",
-        "descripcion": "Las respuestas actuales mezclan éxito y error en estructuras distintas; implementar un formato unificado { data, error, meta } para facilitar el consumo en el frontend.",
-        "como": "Crear helper res.success(data) y res.error(msg, code) que se usen en todas las rutas, eliminando res.json({error:...}) suelto."
-      }
-    ],
-    "fecha": "2026-12-26T09:27:27.901Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 5033,
-    "fuente": "ia"
   }
 ]
