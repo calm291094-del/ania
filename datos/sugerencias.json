@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Eliminar dependencia basesec no utilizada",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "El paquete basesec está declarado en package.json pero no se importa ni se usa en ningún lado del servidor.js, lo que añade superficie de ataque innecesaria.",
+        "como": "Eliminar 'basesec' de package.json y ejecutar npm prune para limpiar node_modules."
+      },
+      {
+        "titulo": "Añadir encabezado de seguridad X-Frame-Options en Helmet",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "La configuración actual de Helmet omite CSP pero no configura X-Frame-Options, lo que deja la aplicación vulnerable a clickjacking si hay iframes embebidos.",
+        "como": "Añadir { frameguard: { action: 'deny' } } al objeto de opciones de Helmet para bloquear todos los iframes."
+      },
+      {
+        "titulo": "Migrar rate-limit a usar IP real detrás de proxy",
+        "categoria": "rendimiento",
+        "prioridad": "alta",
+        "descripcion": "El rate-limit actual no distingue entre usuarios detrás del mismo proxy, lo que permite un ataque de denegación de servicio desde una sola IP externa que afecta a todos los usuarios internos.",
+        "como": "Configurar rateLimit con 'trustProxy: true' y usar la función express-ip-rate-limit o ajustar las opciones para considerar el encabezado X-Forwarded-For real."
+      },
+      {
+        "titulo": "Añadir validación de entrada en rutas públicas",
+        "categoria": "ux",
+        "prioridad": "media",
+        "descripcion": "No hay sanitización de parámetros en las rutas de API, lo que causa respuestas ambiguas o errores 500 cuando el frontend envía datos faltantes o con formato incorrecto.",
+        "como": "Implementar middleware de validación centralizada que devuelva errores 400 estructurados con mensajes claros antes de que los controladores procesen la petición."
+      },
+      {
+        "titulo": "Mejorar manejo de errores no capturados en GitHub API",
+        "categoria": "bug",
+        "prioridad": "alta",
+        "descripcion": "Las funciones ghRead y ghWrite lanzan errores no atrapados que rompen la cadena de middleware si GitHub devuelve respuestas inesperadas, dejando la API inestable bajo condiciones de red variables.",
+        "como": "Añadir bloques try/catch en cada ruta que use abstracciones de persistencia cloud, con fallback a estado degradado y respuesta JSON de error amigable en lugar de crash."
+      }
+    ],
+    "fecha": "2027-01-01T10:43:27.270Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 7635,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Validación de entrada en endpoints críticos",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -186,52 +233,5 @@
     ],
     "duracionMs": 7237,
     "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Rate limiting en login",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Sin límite de intentos, un atacante puede probar contraseñas por fuerza bruta. Añadir throttling protege las cuentas.",
-        "como": "Instalar express-rate-limit y aplicar 5 intentos por 15 min por IP en /ania/login. Guardar bloqueos en memoria."
-      },
-      {
-        "titulo": "Validación de email",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Se aceptan correos sin verificar. Un typo bloquea la cuenta para siempre y permite registros falsos.",
-        "como": "Enviar email de confirmación con token temporal al registrarse. Marcar usuario como verificado tras el clic."
-      },
-      {
-        "titulo": "HTTPS forzado en cookies",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Los tokens viajan en headers pero no se fuerza HTTPS. En redes públicas podría haber interceptación.",
-        "como": "Añadir middleware que redirija HTTP a HTTPS en producción. En Render ya es automático, pero validar."
-      },
-      {
-        "titulo": "Compresión gzip",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "Las respuestas JSON viajan sin comprimir. Reducir tamaño mejora tiempos de carga en móvil.",
-        "como": "Añadir middleware compression de Express con umbral de 1KB. Beneficio doble si se cachean respuestas."
-      },
-      {
-        "titulo": "Exportar memoria del usuario",
-        "categoria": "feature",
-        "prioridad": "baja",
-        "descripcion": "El usuario no puede descargar sus datos. La portabilidad de datos es un derecho y mejora la confianza.",
-        "como": "Endpoint GET /ania/me/export que devuelva JSON con toda su memoria. Botón en Ajustes."
-      }
-    ],
-    "fecha": "2026-12-27T09:50:51.012Z",
-    "analizadoPor": "Ania Auto-Agent v3 (fallback-local (la IA no respondió))",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 1282,
-    "fuente": "fallback"
   }
 ]
