@@ -2,6 +2,53 @@
   {
     "mejoras": [
       {
+        "titulo": "Validación de variables de entorno críticas en modo nube",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Añade una comprobación explícita antes de iniciar el servidor para evitar fallos silenciosos. Los secretos ANIA_SECRET, TOKEN_SECRET y GITHUB_TOKEN son obligatorios en modo nube y deben lanzarse en caso de ausencia.",
+        "como": "1. Mover la validación de variables obligatorias al inicio, antes de cualquier configuración. 2. Incluir mensaje claro con comando de generación si faltan variables."
+      },
+      {
+        "titulo": "Protección contra path traversal en rutas de archivos",
+        "categoria": "seguridad",
+        "prioridad": "alta",
+        "descripcion": "Sanitiza las rutas de los archivos antes de leer/escritura para evitar accesos no autorizados fuera del directorio datos/. Un atacante podría inyectar '../' para leer archivos sensibles del sistema.",
+        "como": "1. Implementar validación que rechace rutas con '..' o caracteres absolutos. 2. Usar path.normalize y verificar que la ruta resida dentro del directorio permitido."
+      },
+      {
+        "titulo": "Rotación y expiración de tokens JWT",
+        "categoria": "seguridad",
+        "prioridad": "media",
+        "descripcion": "Los tokens generados con makeToken no tienen mecanismo de revocación ni refrescamiento automático, lo que genera riesgos si se filtran.",
+        "como": "1. Añadir un campo 'jti' (JWT ID) único a cada token para revocación. 2. Implementar lista negra en Redis o base de datos para tokens invalidados."
+      },
+      {
+        "titulo": "Manejo estructurado de errores en rutas GitHub",
+        "categoria": "rendimiento",
+        "prioridad": "media",
+        "descripcion": "Las funciones ghRead y ghWrite lanzan errores genéricos sin contexto del archivo o operación fallida, dificultando la depuración en producción.",
+        "como": "1. Crear clases de error personalizadas que incluyan el path y la operación fallida. 2. Devolver respuestas HTTP estructuradas con códigos y mensajes claros en lugar de lanzar excepciones no manejadas."
+      },
+      {
+        "titulo": "Optimización de caché con invalidación por tiempo de vida",
+        "categoria": "rendimiento",
+        "prioridad": "baja",
+        "descripcion": "El GHCache actual no considera el header ETag de GitHub, lo que puede servir datos obsoletos después de escrituras concurrententes.",
+        "como": "1. Implementar validación de ETag en ghRead para forzar refresco cuando el recurso cambia en GitHub. 2. Añadir opción de invalidación manual después de cada escritura exitosa."
+      }
+    ],
+    "fecha": "2027-01-02T09:55:26.875Z",
+    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
+    "archivosAnalizados": [
+      "servidor.js",
+      "package.json"
+    ],
+    "duracionMs": 8056,
+    "fuente": "ia"
+  },
+  {
+    "mejoras": [
+      {
         "titulo": "Eliminar dependencia basesec no utilizada",
         "categoria": "seguridad",
         "prioridad": "alta",
@@ -185,53 +232,6 @@
       "package.json"
     ],
     "duracionMs": 6164,
-    "fuente": "ia"
-  },
-  {
-    "mejoras": [
-      {
-        "titulo": "Validación de variables críticas en modo nube",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Falta validación de TOKEN_SECRET y GITHUB_TOKEN antes de iniciar el servidor, lo que puede causar fallos silenciosos.",
-        "como": "Añadir verificación temprana que detenga el proceso si faltan credenciales obligatorias y mostrar mensaje claro con comando de generación."
-      },
-      {
-        "titulo": "Protección contra path traversal en rutas de archivos",
-        "categoria": "seguridad",
-        "prioridad": "alta",
-        "descripcion": "Las rutas de persistencia ('datos/...') se concatenan directamente sin sanitizar, permitiendo accesos no autorizados fuera del directorio.",
-        "como": "Implementar validación estricta que verifique que la ruta resuelva dentro de ./datos/ y rechace '..' o rutas absolutas."
-      },
-      {
-        "titulo": "Límites de tasa diferenciados por endpoint",
-        "categoria": "rendimiento",
-        "prioridad": "media",
-        "descripcion": "El rate limiter general (300 req/15min) es demasiado permisivo para endpoints sensibles como login o registro, exponiendo el servicio a abuso.",
-        "como": "Aplicar los limitadores específicos (login, register, password) en sus respectivos routes en lugar del middleware global."
-      },
-      {
-        "titulo": "Headers de seguridad CSP y CORS configurados",
-        "categoria": "seguridad",
-        "prioridad": "media",
-        "descripcion": "Helmet se inicializa con configuraciones que desactivan CSP y CORS, dejando la aplicación expuesta a inyecciones y origen cruzado no restringido.",
-        "como": "Configurar helmet con políticas CSP robustas y ajustar CORS con origin whitelist en lugar de permitir todos los orígenes."
-      },
-      {
-        "titulo": "Manejo de errores estructurado en routes",
-        "categoria": "bug",
-        "prioridad": "alta",
-        "descripcion": "Las operaciones async de GitHub/ persistencia lanzan errores no capturados que rompen la respuesta HTTP en lugar de devolver JSON de error coherente.",
-        "como": "Envolver handlers en try/catch y devolver siempre { error: 'mensaje' } con código de estado apropiado (500/404/401)."
-      }
-    ],
-    "fecha": "2026-12-28T10:53:01.061Z",
-    "analizadoPor": "Ania Auto-Agent v3 (openai @ text.pollinations.ai/openai)",
-    "archivosAnalizados": [
-      "servidor.js",
-      "package.json"
-    ],
-    "duracionMs": 7237,
     "fuente": "ia"
   }
 ]
